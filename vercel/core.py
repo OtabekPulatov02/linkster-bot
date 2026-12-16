@@ -47,6 +47,7 @@ T = {
         "fallback_mp3": "📦 Видео не помещается в лимит Telegram для ботов (50 МБ), присылаю звук в MP3.",
         "photo_only_mp3": "🖼 В этом посте нет звука, только фото. Присылаю фото.",
         "skipped": "⚠️ Часть файлов больше 50 МБ, их Telegram не даёт отправить ботам: {n} шт.",
+        "ig_profile": "👤 Это ссылка на профиль, а не на пост. Открой нужный пост или Reels, нажми «Поделиться» → «Копировать ссылку» и пришли её.",
         "story_gone": "⌛ История не найдена: она старше 24 часов, удалена или ссылка неверная. Актуальные можно скачать по ссылке на профиль: instagram.com/stories/<ник>/",
         "story_login": "🔐 Истории Instagram временно недоступны. Попробуй позже, посты и Reels скачиваются как обычно.",
     },
@@ -76,6 +77,7 @@ T = {
         "fallback_mp3": "📦 Video Telegram botlar limitiga (50 MB) sig'maydi, ovozni MP3 da yuboraman.",
         "photo_only_mp3": "🖼 Bu postda ovoz yo'q, faqat rasm. Rasmlarni yuboraman.",
         "skipped": "⚠️ Ba'zi fayllar 50 MB dan katta, Telegram botlarga ularni yuborishga ruxsat bermaydi: {n} ta.",
+        "ig_profile": "👤 Bu post emas, profil havolasi. Kerakli post yoki Reels'ni oching, «Ulashish» → «Havolani nusxalash» ni bosing va yuboring.",
         "story_gone": "⌛ Hikoya topilmadi: 24 soatdan eski, o'chirilgan yoki havola noto'g'ri. Joriy hikoyalarni profil havolasi orqali yuklash mumkin: instagram.com/stories/<nik>/",
         "story_login": "🔐 Instagram hikoyalari vaqtincha mavjud emas. Keyinroq urinib ko'ring, post va Reels odatdagidek yuklanadi.",
         "credit": "@linkster_bot yordamida yuklab olindi",
@@ -481,6 +483,9 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot"):
     def ig_direct():
         """Instagram posts via ig.py: photos, carousels and videos. Returns True when handled."""
         import ig
+        if not ig.shortcode(url) and not ig.story_target(url):
+            # a profile, tag or explore link: there is no single post to download
+            raise JobError("ig_profile", detail="not a post, reel or story link")
         if ig.story_target(url):
             try:
                 res = ig.fetch_story(url, cookies_file())
