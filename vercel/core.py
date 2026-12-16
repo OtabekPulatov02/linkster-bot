@@ -53,6 +53,7 @@ T = {
         "biz_noreply": ("⚠️ Я подключён, но без права отвечать на сообщения. Открой Настройки → Telegram для бизнеса → Чат-боты → "
                         "@linkster_bot и включи «Отвечать на сообщения»."),
         "biz_off": "⏸ Автозагрузка Instagram выключена.",
+        "biz_fail": "⚠️ Не получилось отправить видео в личный чат по ссылке:\n{url}\n\n{reason}",
         "biz_help": ("🤖 <b>Автозагрузка Instagram в личных чатах</b> (нужен Telegram Premium)\n\n"
                      "1. Настройки → Telegram для бизнеса → Чат-боты.\n2. Введи @linkster_bot и разреши «Отвечать на сообщения».\n"
                      "3. Выбери чаты, где бот будет работать.\n\nПосле этого на каждую ссылку на Reels или видео из Instagram в личных чатах (твою или собеседника) "
@@ -92,6 +93,7 @@ T = {
         "biz_noreply": ("⚠️ Men ulandim, lekin xabarlarga javob berish huquqisiz. Sozlamalar → Telegram Business → Chat-botlar → "
                         "@linkster_bot ni ochib, «Xabarlarga javob berish» ni yoqing."),
         "biz_off": "⏸ Instagram avto-yuklash o'chirildi.",
+        "biz_fail": "⚠️ Shaxsiy chatga havola bo'yicha video yuborib bo'lmadi:\n{url}\n\n{reason}",
         "biz_help": ("🤖 <b>Shaxsiy chatlarda Instagram avto-yuklash</b> (Telegram Premium kerak)\n\n"
                      "1. Sozlamalar → Telegram Business → Chat-botlar.\n2. @linkster_bot ni kiriting va «Xabarlarga javob berish» ga ruxsat bering.\n"
                      "3. Bot ishlaydigan chatlarni tanlang.\n\nShundan so'ng shaxsiy chatlardagi har bir Instagram Reels yoki video havolasiga (sizniki yoki suhbatdoshniki) "
@@ -664,6 +666,16 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang):
     Silent on any failure: nothing but the video may ever appear in someone else's chat."""
     import ig
     t0 = time.time()
+    tx = T.get(lang, T["ru"])
+
+    def tell_owner(key, detail):
+        """Failures go to the owner's chat with the bot, never to the chat the link came from."""
+        reason = tx.get(key, tx["fail"]).format(svc="Instagram", m=MAX_DURATION // 60, n="?")
+        tg("sendMessage", chat_id=owner_id, text=tx["biz_fail"].format(url=url, reason=reason),
+           disable_web_page_preview=True)
+        log("job_fail", owner_id, lang=lang, platform="ig", fmt="mp4", source="business", err=key,
+            ms=int((time.time() - t0) * 1000), detail=f"business {url}: {detail}"[:600])
+
     biz = {"business_connection_id": bc_id, "reply_parameters": {"message_id": reply_to, "allow_sending_without_reply": True}}
     work = Path(tempfile.mkdtemp(dir=TMP))
     try:
@@ -671,8 +683,8 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang):
         res = ig.fetch(url, cookies_file(), ydl_opts(work))
         vids = [i for i in res["items"] if i["type"] == "video"][:10]
         if not vids:
-            log("job_fail", owner_id, lang=lang, platform="ig", fmt="mp4", source="business", err="no_video",
-                ms=int((time.time() - t0) * 1000), detail="business: post has no video")
+            tell_owner("no_video", f"no video among {len(res['items'])} item(s): "
+                                   f"{','.join(i['type'] for i in res['items'])}")
             return
         # 1) by URL: Telegram fetches the file from Instagram's CDN itself
         if len(vids) == 1:
@@ -681,7 +693,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang):
             r = tg("sendMediaGroup", chat_id=chat_id, media=[{"type": "video", "media": v["url"]} for v in vids], **biz)
         if r.get("ok"):
             log("job_ok", owner_id, lang=lang, platform="ig", fmt="mp4", source="business",
-                ms=int((time.time() - t0) * 1000), detail=f"business by url: {len(vids)} video(s)")
+                ms=int((time.time() - t0) * 1000), detail=f"business by url {url}: {len(vids)} video(s)")
             return
         trace(f"[biz] by-url refused: {str(r)[:200]}")
         # 2) download and upload the first video
@@ -697,8 +709,9 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang):
             raise JobError("fail", detail=f"business upload: {str(r)[:300]}")
     except Exception as e:
         key = getattr(e, "key", None) or classify_error(str(e))
-        log("job_fail", owner_id, lang=lang, platform="ig", fmt="mp4", source="business", err=key,
-            ms=int((time.time() - t0) * 1000), detail=f"business: {getattr(e, 'detail', None) or repr(e)}"[:600])
+        if key not in tx:
+            key = "fail"
+        tell_owner(key, getattr(e, "detail", None) or repr(e))
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
