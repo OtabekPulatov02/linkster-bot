@@ -11,7 +11,9 @@ class handler(BaseHTTPRequestHandler):
         if p.get("secret") != core.SECRET:
             self.send_response(403); self.end_headers(); return
         try:
-            if p.get("mode") == "business":
+            if p.get("mode") == "health":
+                core.run_health(notify_ok=bool(p.get("notify_ok")))
+            elif p.get("mode") == "business":
                 core.run_business_job(p["bc"], p["chat_id"], p["reply_to"], p["url"], p["owner"], p["lang"])
             else:
                 core.run_job(p["chat_id"], p["msg_id"], p["url"], p["fmt"], p["lang"], p.get("source", "bot"),

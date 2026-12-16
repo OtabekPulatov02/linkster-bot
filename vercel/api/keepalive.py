@@ -22,6 +22,7 @@ class handler(BaseHTTPRequestHandler):
         try:
             import core
             out["webhook"] = core.ensure_webhook()
+            core.kick_worker({"mode": "health"})   # daily YouTube check, alerts the owner when cookies die
         except Exception as e:
             out["webhook"] = repr(e)[:200]
         b = json.dumps(out).encode()

@@ -39,6 +39,29 @@ def handle_business(u):
                       "url": url, "owner": owner.get("id"), "lang": lang})
 
 
+def handle_cookie_upload(m, doc):
+    import requests
+    chat = m["chat"]["id"]
+    if (doc.get("file_size") or 0) > 512 * 1024:
+        return tg("sendMessage", chat_id=chat, text="Файл слишком большой для cookies.txt.")
+    f = (tg("getFile", file_id=doc["file_id"]).get("result") or {}).get("file_path")
+    if not f:
+        return tg("sendMessage", chat_id=chat, text="Не смог скачать файл, пришли ещё раз.")
+    text = requests.get(f"https://api.telegram.org/file/bot{core.TOKEN}/{f}", timeout=15).text
+    body, st = core.filter_cookies(text)
+    # the file is a login session: remove it from the chat right away
+    tg("deleteMessage", chat_id=chat, message_id=m["message_id"])
+    if not (st["yt"] or st["ig"]):
+        return tg("sendMessage", chat_id=chat, text="В файле нет cookies входа YouTube или Instagram. "
+                                                    "Нужен cookies.txt, выгруженный после входа в аккаунт.")
+    if not core.kv_set("cookies", body):
+        return tg("sendMessage", chat_id=chat, text="Не смог сохранить cookies, база недоступна. Попробуй позже.")
+    tg("sendMessage", chat_id=chat, text=(f"🍪 Принял cookies: YouTube — {'да' if st['yt'] else 'нет'}, "
+                                          f"Instagram — {'да' if st['ig'] else 'нет'}. Файл из чата удалил.\n"
+                                          "Проверяю YouTube…"))
+    core.kick_worker({"mode": "health", "notify_ok": True})
+
+
 def handle(u):
     if "business_connection" in u or "business_message" in u:
         return handle_business(u)
@@ -66,6 +89,9 @@ def handle(u):
     if not m or "from" not in m:
         return
     lang, chat = lang_of(m["from"]), m["chat"]["id"]
+    doc = m.get("document")
+    if doc and m["from"]["id"] == core.admin_id() and m["chat"]["type"] == "private":
+        return handle_cookie_upload(m, doc)
     text = m.get("text") or m.get("caption") or ""
     if text.startswith("/business"):
         tg("sendMessage", chat_id=chat, text=T[lang]["biz_help"], parse_mode="HTML")

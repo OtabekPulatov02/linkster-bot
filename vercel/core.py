@@ -362,12 +362,74 @@ def tools():
     return ff, qjs
 
 
+# ---------- small key-value store in Supabase (cookies, alert throttling) ----------
+def _rpc(fn, **params):
+    url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_KEY")
+    if not (url and key and os.environ.get("LOG_KEY")):
+        return None
+    r = requests.post(f"{url}/rest/v1/rpc/{fn}", timeout=8, json={"p_key": os.environ["LOG_KEY"], **params},
+                      headers={"apikey": key, "Content-Type": "application/json"})
+    r.raise_for_status()
+    return r.json() if r.text.strip() else None
+
+
+def kv_get(k):
+    try:
+        return _rpc("linkster_kv_get", p_k=k)
+    except Exception as e:
+        trace(f"[kv] get {k} failed {repr(e)[:150]}")
+        return None
+
+
+def kv_set(k, v):
+    try:
+        _rpc("linkster_kv_set", p_k=k, p_v=v)
+        return True
+    except Exception as e:
+        trace(f"[kv] set {k} failed {repr(e)[:150]}")
+        return False
+
+
+COOKIE_DOMAINS = ("youtube.com", "instagram.com")
+
+
+def filter_cookies(text):
+    """Netscape cookie text -> only youtube.com / instagram.com lines, deduplicated. Returns (body, stats)."""
+    seen, out = set(), []
+    for l in (text or "").splitlines():
+        f = l.split("\t")
+        if len(f) != 7 or (l.startswith("#") and not l.startswith("#HttpOnly_")):
+            continue
+        dom = f[0].replace("#HttpOnly_", "").lstrip(".")
+        if not any(dom == d or dom.endswith("." + d) for d in COOKIE_DOMAINS):
+            continue
+        k = (f[0], f[2], f[5])
+        if k not in seen:
+            seen.add(k)
+            out.append(l)
+    names = {(l.split("\t")[0].replace("#HttpOnly_", "").lstrip("."), l.split("\t")[5]) for l in out}
+    stats = {"n": len(out),
+             "yt": any(d.endswith("youtube.com") and n in ("SID", "__Secure-3PSID", "LOGIN_INFO") for d, n in names),
+             "ig": any(d.endswith("instagram.com") and n == "sessionid" for d, n in names)}
+    return "# Netscape HTTP Cookie File\n" + "\n".join(out) + "\n", stats
+
+
+_COOKIES = {"t": 0, "body": None}
+
+
 def cookies_file():
-    """YouTube cookies (COOKIES_B64) and the Instagram session (IG_COOKIES_B64), merged into one
-    Netscape cookie file for yt-dlp and ig.py."""
+    """Cookies the owner sent to the bot (stored in Supabase, cached for a minute), falling back to the
+    COOKIES_B64 / IG_COOKIES_B64 env vars. One Netscape file for yt-dlp and ig.py."""
+    if time.time() - _COOKIES["t"] > 60:
+        row = kv_get("cookies") or {}
+        _COOKIES.update(t=time.time(), body=row.get("v"))
     parts = []
-    for k in ("COOKIES_B64", "IG_COOKIES_B64"):
-        if os.environ.get(k):
+    stored = _COOKIES["body"] or ""
+    has_yt = "youtube.com" in stored
+    has_ig = "instagram.com" in stored
+    parts += [l for l in stored.splitlines() if l.strip() and not l.startswith("# Netscape")]
+    for k, skip in (("COOKIES_B64", has_yt), ("IG_COOKIES_B64", has_ig)):
+        if os.environ.get(k) and not skip:
             body = base64.b64decode(os.environ[k]).decode(errors="ignore")
             parts += [l for l in body.splitlines() if l.strip() and not l.startswith("# Netscape")]
     if not parts:
@@ -375,6 +437,60 @@ def cookies_file():
     p = TMP / "cookies.txt"
     p.write_text("# Netscape HTTP Cookie File\n" + "\n".join(parts) + "\n")
     return str(p)
+
+
+def admin_id():
+    try:
+        return int(os.environ.get("ADMIN_TG_ID") or 0) or None
+    except ValueError:
+        return None
+
+
+def alert_admin(key, text, every=6 * 3600):
+    """Message the owner, at most once per `every` seconds for the same key."""
+    aid = admin_id()
+    if not aid:
+        return
+    last = kv_get(f"alert:{key}") or {}
+    try:
+        if last.get("v") and time.time() - float(last["v"]) < every:
+            return
+    except ValueError:
+        pass
+    kv_set(f"alert:{key}", str(time.time()))
+    tg("sendMessage", chat_id=aid, text=text, parse_mode="HTML", disable_web_page_preview=True)
+
+
+COOKIES_DEAD = ("🔐 <b>YouTube снова требует вход — cookies устарели.</b>\n\n"
+                "1. Chrome → новое окно инкогнито, войти в запасной Google-аккаунт.\n"
+                "2. Открыть youtube.com/robots.txt.\n"
+                "3. «Get cookies.txt LOCALLY» → Export.\n"
+                "4. Закрыть окно инкогнито и прислать файл <code>cookies.txt</code> сюда, в этот чат.\n\n"
+                "Я подхвачу его сам и проверю.")
+TEST_VIDEO = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+
+
+def youtube_check():
+    """One quick YouTube probe with the current cookies. Returns (ok, detail)."""
+    tools()
+    try:
+        info = probe(TEST_VIDEO, Path(tempfile.mkdtemp(dir=TMP)), None)
+        return True, f"OK: {info.get('title')} ({len(info.get('formats') or [])} formats)"
+    except Exception as e:
+        return False, f"{classify_error(str(e))}: {str(e)[:200]}"
+
+
+def run_health(notify_ok=False):
+    """Daily (cron) and after a cookie upload: tell the owner when YouTube needs new cookies."""
+    ok, detail = youtube_check()
+    if ok:
+        if notify_ok and admin_id():
+            tg("sendMessage", chat_id=admin_id(), text="✅ Cookies работают: YouTube отдаёт видео.")
+        return
+    if notify_ok and admin_id():
+        tg("sendMessage", chat_id=admin_id(), text=f"⚠️ С этими cookies YouTube всё ещё не пускает.\n{detail[:300]}")
+    elif detail.startswith("login"):
+        alert_admin("yt_login", COOKIES_DEAD)
 
 
 CLIENT_LADDER = [None, ["tv"], ["web_safari"], ["mweb"], ["android_vr"], ["ios"], ["web_embedded"]]
@@ -502,6 +618,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
 
     def fail_log(err, detail=None):
         trace(f"[job] fail err={err} url={url} detail={(detail or '')[:600]}")
+        if err == "login" and kind == "yt":
+            alert_admin("yt_login", COOKIES_DEAD)
         log("job_fail", chat_id, lang=lang, platform=kind, fmt=fmt, source=source,
             ms=int((time.time() - t0) * 1000), err=err, detail=detail)
 
@@ -750,6 +868,8 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang):
         if key not in tx:
             key = "fail"
         tell_owner(key, getattr(e, "detail", None) or repr(e))
+        if key == "login" and kind == "yt":
+            alert_admin("yt_login", COOKIES_DEAD)
     finally:
         BIZ.clear(); REPLY.clear()
         shutil.rmtree(work, ignore_errors=True)
