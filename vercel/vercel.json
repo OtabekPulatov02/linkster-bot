@@ -26,6 +26,9 @@
     },
     "api/history.py": {
       "maxDuration": 20
+    },
+    "api/keepalive.py": {
+      "maxDuration": 20
     }
   },
   "rewrites": [
@@ -36,6 +39,12 @@
     {
       "source": "/admin",
       "destination": "/admin.html"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/keepalive",
+      "schedule": "17 3 * * *"
     }
   ]
 }

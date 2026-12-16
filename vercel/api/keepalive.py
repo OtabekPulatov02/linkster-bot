@@ -1,0 +1,22 @@
+"""Daily cron: touches the Supabase database so the free plan does not pause it after 7 quiet days
+(a paused database took the admin panel down with 502). Vercel calls it with the CRON_SECRET header."""
+import json, os
+from http.server import BaseHTTPRequestHandler
+import requests
+
+
+class handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        sec = os.environ.get("CRON_SECRET")
+        if sec and self.headers.get("Authorization") != f"Bearer {sec}":
+            self.send_response(403); self.end_headers(); return
+        try:
+            # any RPC reaches Postgres; a wrong key just answers "denied", which is enough activity
+            r = requests.post(f"{os.environ['SUPABASE_URL']}/rest/v1/rpc/linkster_stats", timeout=15,
+                              headers={"apikey": os.environ["SUPABASE_KEY"], "Content-Type": "application/json"},
+                              json={"p_key": "keepalive", "p_days": 1})
+            out = {"db": r.status_code}
+        except Exception as e:
+            out = {"db": "down", "error": repr(e)[:200]}
+        b = json.dumps(out).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
