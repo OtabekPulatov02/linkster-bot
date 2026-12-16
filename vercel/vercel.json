@@ -10,7 +10,7 @@
     },
     "api/webhook.py": {
       "maxDuration": 30,
-      "includeFiles": "core.py"
+      "includeFiles": "{core.py,ig.py}"
     },
     "api/app.py": {
       "maxDuration": 30,
@@ -28,7 +28,8 @@
       "maxDuration": 20
     },
     "api/keepalive.py": {
-      "maxDuration": 20
+      "maxDuration": 20,
+      "includeFiles": "core.py"
     }
   },
   "rewrites": [

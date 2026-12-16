@@ -48,6 +48,15 @@ T = {
         "photo_only_mp3": "🖼 В этом посте нет звука, только фото. Присылаю фото.",
         "skipped": "⚠️ Часть файлов больше 50 МБ, их Telegram не даёт отправить ботам: {n} шт.",
         "ig_profile": "👤 Это ссылка на профиль, а не на пост. Открой нужный пост или Reels, нажми «Поделиться» → «Копировать ссылку» и пришли её.",
+        "biz_on": ("✅ <b>Автозагрузка Instagram включена.</b>\n\nКогда тебе в личке пришлют ссылку на Reels или видео из Instagram, "
+                   "я сам отвечу на неё этим видео от твоего имени.\n\nВыключить: Настройки → Telegram для бизнеса → Чат-боты → отключить @linkster_bot."),
+        "biz_noreply": ("⚠️ Я подключён, но без права отвечать на сообщения. Открой Настройки → Telegram для бизнеса → Чат-боты → "
+                        "@linkster_bot и включи «Отвечать на сообщения»."),
+        "biz_off": "⏸ Автозагрузка Instagram выключена.",
+        "biz_help": ("🤖 <b>Автозагрузка Instagram в личных чатах</b> (нужен Telegram Premium)\n\n"
+                     "1. Настройки → Telegram для бизнеса → Чат-боты.\n2. Введи @linkster_bot и разреши «Отвечать на сообщения».\n"
+                     "3. Выбери чаты, где бот будет работать.\n\nПосле этого на каждую присланную тебе ссылку на Reels или видео из Instagram "
+                     "я отвечу самим видео от твоего имени."),
         "story_gone": "⌛ История не найдена: она старше 24 часов, удалена или ссылка неверная. Актуальные можно скачать по ссылке на профиль: instagram.com/stories/<ник>/",
         "story_login": "🔐 Истории Instagram временно недоступны. Попробуй позже, посты и Reels скачиваются как обычно.",
     },
@@ -78,6 +87,15 @@ T = {
         "photo_only_mp3": "🖼 Bu postda ovoz yo'q, faqat rasm. Rasmlarni yuboraman.",
         "skipped": "⚠️ Ba'zi fayllar 50 MB dan katta, Telegram botlarga ularni yuborishga ruxsat bermaydi: {n} ta.",
         "ig_profile": "👤 Bu post emas, profil havolasi. Kerakli post yoki Reels'ni oching, «Ulashish» → «Havolani nusxalash» ni bosing va yuboring.",
+        "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga Instagram Reels yoki video havolasi yuborilsa, "
+                   "men sizning nomingizdan unga shu video bilan javob beraman.\n\nO'chirish: Sozlamalar → Telegram Business → Chat-botlar → @linkster_bot ni uzing."),
+        "biz_noreply": ("⚠️ Men ulandim, lekin xabarlarga javob berish huquqisiz. Sozlamalar → Telegram Business → Chat-botlar → "
+                        "@linkster_bot ni ochib, «Xabarlarga javob berish» ni yoqing."),
+        "biz_off": "⏸ Instagram avto-yuklash o'chirildi.",
+        "biz_help": ("🤖 <b>Shaxsiy chatlarda Instagram avto-yuklash</b> (Telegram Premium kerak)\n\n"
+                     "1. Sozlamalar → Telegram Business → Chat-botlar.\n2. @linkster_bot ni kiriting va «Xabarlarga javob berish» ga ruxsat bering.\n"
+                     "3. Bot ishlaydigan chatlarni tanlang.\n\nShundan so'ng sizga yuborilgan har bir Instagram Reels yoki video havolasiga "
+                     "men sizning nomingizdan videoning o'zi bilan javob beraman."),
         "story_gone": "⌛ Hikoya topilmadi: 24 soatdan eski, o'chirilgan yoki havola noto'g'ri. Joriy hikoyalarni profil havolasi orqali yuklash mumkin: instagram.com/stories/<nik>/",
         "story_login": "🔐 Instagram hikoyalari vaqtincha mavjud emas. Keyinroq urinib ko'ring, post va Reels odatdagidek yuklanadi.",
         "credit": "@linkster_bot yordamida yuklab olindi",
@@ -615,3 +633,67 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot"):
         fail_log(k, f"unexpected: {repr(e)[:500]}")
     finally:
         shutil.rmtree(work, ignore_errors=True)  # nothing is kept on our side
+
+
+# ---------- Telegram Business: auto-reply with Instagram videos ----------
+def biz_can_reply(conn: dict) -> bool:
+    r = conn.get("rights")
+    return bool(r.get("can_reply")) if isinstance(r, dict) else bool(conn.get("can_reply"))
+
+
+def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang):
+    """Reply in the owner's private chat, on their behalf, with the video of an Instagram link someone sent them.
+    Silent on any failure: nothing but the video may ever appear in someone else's chat."""
+    import ig
+    t0 = time.time()
+    biz = {"business_connection_id": bc_id, "reply_parameters": {"message_id": reply_to, "allow_sending_without_reply": True}}
+    work = Path(tempfile.mkdtemp(dir=TMP))
+    try:
+        tools()
+        res = ig.fetch(url, cookies_file(), ydl_opts(work))
+        vids = [i for i in res["items"] if i["type"] == "video"][:10]
+        if not vids:
+            log("job_fail", owner_id, lang=lang, platform="ig", fmt="mp4", source="business", err="no_video",
+                ms=int((time.time() - t0) * 1000), detail="business: post has no video")
+            return
+        # 1) by URL: Telegram fetches the file from Instagram's CDN itself
+        if len(vids) == 1:
+            r = tg("sendVideo", chat_id=chat_id, video=vids[0]["url"], supports_streaming=True, **biz)
+        else:
+            r = tg("sendMediaGroup", chat_id=chat_id, media=[{"type": "video", "media": v["url"]} for v in vids], **biz)
+        if r.get("ok"):
+            log("job_ok", owner_id, lang=lang, platform="ig", fmt="mp4", source="business",
+                ms=int((time.time() - t0) * 1000), detail=f"business by url: {len(vids)} video(s)")
+            return
+        trace(f"[biz] by-url refused: {str(r)[:200]}")
+        # 2) download and upload the first video
+        p = work / "biz.mp4"
+        n = ig.download(vids[0], p, MAX_BYTES)
+        data = {"chat_id": chat_id, "business_connection_id": bc_id, "supports_streaming": "true",
+                "reply_parameters": json.dumps(biz["reply_parameters"])}
+        r = tg_upload("sendVideo", "video", p, timeout=max(30, DEADLINE - (time.time() - t0)), **data)
+        if r.get("ok") or r.get("uncertain"):
+            log("job_ok", owner_id, lang=lang, platform="ig", fmt="mp4", source="business", bytes=n,
+                ms=int((time.time() - t0) * 1000), detail="business upload" + (" (unconfirmed)" if r.get("uncertain") else ""))
+        else:
+            raise JobError("fail", detail=f"business upload: {str(r)[:300]}")
+    except Exception as e:
+        key = getattr(e, "key", None) or classify_error(str(e))
+        log("job_fail", owner_id, lang=lang, platform="ig", fmt="mp4", source="business", err=key,
+            ms=int((time.time() - t0) * 1000), detail=f"business: {getattr(e, 'detail', None) or repr(e)}"[:600])
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+UPDATES = ["message", "callback_query", "business_connection", "business_message"]
+
+
+def ensure_webhook():
+    """Make sure Telegram delivers business updates to our webhook (they must be listed in allowed_updates)."""
+    info = tg("getWebhookInfo").get("result") or {}
+    have = info.get("allowed_updates")
+    if info.get("url") and (have is None or not set(UPDATES) <= set(have)):
+        r = tg("setWebhook", url=info["url"], secret_token=SECRET, allowed_updates=UPDATES)
+        return {"fixed": r.get("ok"), "was": have}
+    return {"ok": True, "was": have}
+

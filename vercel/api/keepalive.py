@@ -1,6 +1,7 @@
 """Daily cron: touches the Supabase database so the free plan does not pause it after 7 quiet days
 (a paused database took the admin panel down with 502). Vercel calls it with the CRON_SECRET header."""
-import json, os
+import json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from http.server import BaseHTTPRequestHandler
 import requests
 
@@ -18,5 +19,10 @@ class handler(BaseHTTPRequestHandler):
             out = {"db": r.status_code}
         except Exception as e:
             out = {"db": "down", "error": repr(e)[:200]}
+        try:
+            import core
+            out["webhook"] = core.ensure_webhook()
+        except Exception as e:
+            out["webhook"] = repr(e)[:200]
         b = json.dumps(out).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)

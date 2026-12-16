@@ -5,7 +5,43 @@ import core
 from core import T, tg, clean_url, lang_of
 
 
+def handle_business(u):
+    import ig
+    if "business_connection" in u:
+        c = u["business_connection"]
+        owner = c.get("user") or {}
+        lang = lang_of(owner)
+        uid = c.get("user_chat_id") or owner.get("id")
+        if not c.get("is_enabled"):
+            key = "biz_off"
+        else:
+            key = "biz_on" if core.biz_can_reply(c) else "biz_noreply"
+        core.log("business_" + ("on" if c.get("is_enabled") else "off"), owner.get("id"), lang=lang, source="business",
+                 **core.who(owner))
+        if uid:
+            tg("sendMessage", chat_id=uid, text=T[lang][key], parse_mode="HTML")
+        return
+    m = u["business_message"]
+    bc = m.get("business_connection_id")
+    text = m.get("text") or m.get("caption") or ""
+    url, kind = clean_url(text)
+    if kind != "ig" or not ig.shortcode(url):      # only Instagram posts and reels, never stories or profiles
+        return
+    conn = (tg("getBusinessConnection", business_connection_id=bc).get("result") or {})
+    owner = conn.get("user") or {}
+    if not conn.get("is_enabled") or not core.biz_can_reply(conn):
+        return
+    if (m.get("from") or {}).get("id") == owner.get("id"):   # the owner's own messages are left alone
+        return
+    lang = lang_of(owner)
+    core.log("link", owner.get("id"), lang=lang, platform="ig", fmt="mp4", source="business", **core.who(owner))
+    core.kick_worker({"mode": "business", "bc": bc, "chat_id": m["chat"]["id"], "reply_to": m["message_id"],
+                      "url": url, "owner": owner.get("id"), "lang": lang})
+
+
 def handle(u):
+    if "business_connection" in u or "business_message" in u:
+        return handle_business(u)
     if "callback_query" in u:
         cq = u["callback_query"]
         msg = cq.get("message") or {}
@@ -29,6 +65,9 @@ def handle(u):
         return
     lang, chat = lang_of(m["from"]), m["chat"]["id"]
     text = m.get("text") or m.get("caption") or ""
+    if text.startswith("/business"):
+        tg("sendMessage", chat_id=chat, text=T[lang]["biz_help"], parse_mode="HTML")
+        return
     if text.startswith(("/start", "/help")):
         core.log("start", m["from"]["id"], lang=lang, source="bot", **core.who(m["from"]))
         tg("sendMessage", chat_id=chat, text=T[lang]["start"], parse_mode="HTML")
