@@ -48,16 +48,16 @@ T = {
         "photo_only_mp3": "🖼 В этом посте нет звука, только фото. Присылаю фото.",
         "skipped": "⚠️ Часть файлов больше 50 МБ, их Telegram не даёт отправить ботам: {n} шт.",
         "ig_profile": "👤 Это ссылка на профиль, а не на пост. Открой нужный пост или Reels, нажми «Поделиться» → «Копировать ссылку» и пришли её.",
-        "biz_on": ("✅ <b>Автозагрузка Instagram включена.</b>\n\nКогда в личке пришлют или ты сам отправишь ссылку на Reels или видео из Instagram, "
-                   "я отвечу на неё этим видео от твоего имени.\n\nВыключить: Настройки → Telegram для бизнеса → Чат-боты → отключить @linkster_bot."),
+        "biz_on": ("✅ <b>Автозагрузка Instagram и YouTube включена.</b>\n\nКогда в личке пришлют или ты сам отправишь ссылку на Instagram (Reels, пост, фото, историю) или YouTube, "
+                   "я отвечу на неё самим файлом от твоего имени.\n\nВыключить: Настройки → Telegram для бизнеса → Чат-боты → отключить @linkster_bot."),
         "biz_noreply": ("⚠️ Я подключён, но без права отвечать на сообщения. Открой Настройки → Telegram для бизнеса → Чат-боты → "
                         "@linkster_bot и включи «Отвечать на сообщения»."),
-        "biz_off": "⏸ Автозагрузка Instagram выключена.",
-        "biz_fail": "⚠️ Не получилось отправить видео в личный чат по ссылке:\n{url}\n\n{reason}",
-        "biz_help": ("🤖 <b>Автозагрузка Instagram в личных чатах</b> (нужен Telegram Premium)\n\n"
+        "biz_off": "⏸ Автозагрузка Instagram и YouTube выключена.",
+        "biz_fail": "⚠️ Не получилось отправить в личный чат файл по ссылке:\n{url}\n\n{reason}",
+        "biz_help": ("🤖 <b>Автозагрузка Instagram и YouTube в личных чатах</b> (нужен Telegram Premium)\n\n"
                      "1. Настройки → Telegram для бизнеса → Чат-боты.\n2. Введи @linkster_bot и разреши «Отвечать на сообщения».\n"
-                     "3. Выбери чаты, где бот будет работать.\n\nПосле этого на каждую ссылку на Reels или видео из Instagram в личных чатах (твою или собеседника) "
-                     "я отвечу самим видео от твоего имени."),
+                     "3. Выбери чаты, где бот будет работать.\n\nПосле этого на каждую ссылку на Instagram или YouTube в личных чатах (твою или собеседника) "
+                     "я отвечу самим файлом от твоего имени. YouTube — до 50 МБ."),
         "story_gone": "⌛ История не найдена: она старше 24 часов, удалена или ссылка неверная. Актуальные можно скачать по ссылке на профиль: instagram.com/stories/<ник>/",
         "story_login": "🔐 Истории Instagram временно недоступны. Попробуй позже, посты и Reels скачиваются как обычно.",
     },
@@ -88,16 +88,16 @@ T = {
         "photo_only_mp3": "🖼 Bu postda ovoz yo'q, faqat rasm. Rasmlarni yuboraman.",
         "skipped": "⚠️ Ba'zi fayllar 50 MB dan katta, Telegram botlarga ularni yuborishga ruxsat bermaydi: {n} ta.",
         "ig_profile": "👤 Bu post emas, profil havolasi. Kerakli post yoki Reels'ni oching, «Ulashish» → «Havolani nusxalash» ni bosing va yuboring.",
-        "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga yoki siz Instagram Reels yoki video havolasini yuborsangiz, "
-                   "men sizning nomingizdan unga shu video bilan javob beraman.\n\nO'chirish: Sozlamalar → Telegram Business → Chat-botlar → @linkster_bot ni uzing."),
+        "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga yoki siz Instagram (Reels, post, rasm, hikoya) yoki YouTube havolasini yuborsangiz, "
+                   "men sizning nomingizdan unga faylning o\'zi bilan javob beraman.\n\nO'chirish: Sozlamalar → Telegram Business → Chat-botlar → @linkster_bot ni uzing."),
         "biz_noreply": ("⚠️ Men ulandim, lekin xabarlarga javob berish huquqisiz. Sozlamalar → Telegram Business → Chat-botlar → "
                         "@linkster_bot ni ochib, «Xabarlarga javob berish» ni yoqing."),
         "biz_off": "⏸ Instagram avto-yuklash o'chirildi.",
-        "biz_fail": "⚠️ Shaxsiy chatga havola bo'yicha video yuborib bo'lmadi:\n{url}\n\n{reason}",
-        "biz_help": ("🤖 <b>Shaxsiy chatlarda Instagram avto-yuklash</b> (Telegram Premium kerak)\n\n"
+        "biz_fail": "⚠️ Shaxsiy chatga havola bo'yicha fayl yuborib bo'lmadi:\n{url}\n\n{reason}",
+        "biz_help": ("🤖 <b>Shaxsiy chatlarda Instagram va YouTube avto-yuklash</b> (Telegram Premium kerak)\n\n"
                      "1. Sozlamalar → Telegram Business → Chat-botlar.\n2. @linkster_bot ni kiriting va «Xabarlarga javob berish» ga ruxsat bering.\n"
-                     "3. Bot ishlaydigan chatlarni tanlang.\n\nShundan so'ng shaxsiy chatlardagi har bir Instagram Reels yoki video havolasiga (sizniki yoki suhbatdoshniki) "
-                     "men sizning nomingizdan videoning o'zi bilan javob beraman."),
+                     "3. Bot ishlaydigan chatlarni tanlang.\n\nShundan so'ng shaxsiy chatlardagi har bir Instagram yoki YouTube havolasiga (sizniki yoki suhbatdoshniki) "
+                     "men sizning nomingizdan faylning o'zi bilan javob beraman. YouTube — 50 MB gacha."),
         "story_gone": "⌛ Hikoya topilmadi: 24 soatdan eski, o'chirilgan yoki havola noto'g'ri. Joriy hikoyalarni profil havolasi orqali yuklash mumkin: instagram.com/stories/<nik>/",
         "story_login": "🔐 Instagram hikoyalari vaqtincha mavjud emas. Keyinroq urinib ko'ring, post va Reels odatdagidek yuklanadi.",
         "credit": "@linkster_bot yordamida yuklab olindi",
@@ -156,6 +156,9 @@ def tg(method, **data):
 REPLY = {}   # {"message_id": ...}: media of the current job is sent as a reply to the link
 
 
+BIZ = {}     # {"business_connection_id": ...}: send on the user's behalf (Telegram Business)
+
+
 def _reply():
     return {"message_id": REPLY["message_id"], "allow_sending_without_reply": True} if REPLY else None
 
@@ -166,6 +169,7 @@ def tg_upload(method, field, path: Path, timeout=200, **data):
     t = time.time()
     if _reply() and "reply_parameters" not in data:
         data["reply_parameters"] = json.dumps(_reply())
+    data.update(BIZ)
     try:
         with open(path, "rb") as f:
             r = requests.post(f"{API}/{method}", data=data, files={field: (path.name, f)}, timeout=timeout)
@@ -216,6 +220,7 @@ def send_media(chat_id, files, caption, timeout):
                 form = {"chat_id": chat_id, "media": json.dumps(media)}
                 if _reply():
                     form["reply_parameters"] = json.dumps(_reply())
+                form.update(BIZ)
                 r = requests.post(f"{API}/sendMediaGroup", data=form,
                                   files=handles, timeout=timeout)
                 last = r.json() if r.text.lstrip().startswith("{") else {"ok": False, "error_code": r.status_code}
@@ -260,11 +265,12 @@ def send_by_url(chat_id, items, caption):
                     d["supports_streaming"] = True
                 if _reply():
                     d["reply_parameters"] = _reply()
+                d.update(BIZ)
                 r = requests.post(f"{API}/{m}", json=d, timeout=60).json()
             else:
                 media = [{"type": it["type"], "media": it["url"], **({"caption": cap} if i == 0 and cap else {})}
                          for i, it in enumerate(chunk)]
-                body = {"chat_id": chat_id, "media": media, **({"reply_parameters": _reply()} if _reply() else {})}
+                body = {"chat_id": chat_id, "media": media, **({"reply_parameters": _reply()} if _reply() else {}), **BIZ}
                 r = requests.post(f"{API}/sendMediaGroup", json=body, timeout=90).json()
             if not r.get("ok"):
                 print(f"[by-url] refused: {str(r)[:200]}", file=sys.stderr, flush=True)
@@ -480,6 +486,7 @@ def download_audio(url, outdir, client, kbps):
 def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
     t0 = time.time()
     REPLY.clear()
+    BIZ.clear()
     if reply_to:
         REPLY["message_id"] = reply_to
     tx = T[lang]
@@ -662,57 +669,89 @@ def biz_can_reply(conn: dict) -> bool:
 
 
 def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang):
-    """Reply in the owner's private chat, on their behalf, with the video of an Instagram link someone sent them.
-    Silent on any failure: nothing but the video may ever appear in someone else's chat."""
+    """Reply in the owner's private chat, on their behalf, with the media behind the link: Instagram posts,
+    reels, carousels and stories, or a YouTube video (up to Telegram's 50 MB). Failures never reach that chat:
+    they go to the owner's chat with the bot."""
     import ig
     t0 = time.time()
     tx = T.get(lang, T["ru"])
+    kind = clean_url(url)[1]
+    svc = "Instagram" if kind == "ig" else "YouTube"
+    REPLY.clear(); REPLY["message_id"] = reply_to
+    BIZ.clear(); BIZ["business_connection_id"] = bc_id
 
-    def tell_owner(key, detail):
-        """Failures go to the owner's chat with the bot, never to the chat the link came from."""
-        reason = tx.get(key, tx["fail"]).format(svc="Instagram", m=MAX_DURATION // 60, n="?")
-        tg("sendMessage", chat_id=owner_id, text=tx["biz_fail"].format(url=url, reason=reason),
-           disable_web_page_preview=True)
-        log("job_fail", owner_id, lang=lang, platform="ig", fmt="mp4", source="business", err=key,
+    def ok(nbytes, detail):
+        log("job_ok", owner_id, lang=lang, platform=kind, fmt="mp4", source="business", bytes=nbytes,
             ms=int((time.time() - t0) * 1000), detail=f"business {url}: {detail}"[:600])
 
-    biz = {"business_connection_id": bc_id, "reply_parameters": {"message_id": reply_to, "allow_sending_without_reply": True}}
+    def tell_owner(key, detail):
+        reason = tx.get(key, tx["fail"]).format(svc=svc, m=MAX_DURATION // 60, n="?")
+        BIZ.clear(); REPLY.clear()   # this message goes from the bot to the owner, not into their chat
+        tg("sendMessage", chat_id=owner_id, text=tx["biz_fail"].format(url=url, reason=reason),
+           disable_web_page_preview=True)
+        log("job_fail", owner_id, lang=lang, platform=kind, fmt="mp4", source="business", err=key,
+            ms=int((time.time() - t0) * 1000), detail=f"business {url}: {detail}"[:600])
+
+    def left():
+        return max(30, DEADLINE + 25 - (time.time() - t0))
+
+    def check(r):
+        if not (r.get("ok") or r.get("uncertain")):
+            raise JobError("fail", detail=f"telegram: {str(r)[:300]}")
+
     work = Path(tempfile.mkdtemp(dir=TMP))
     try:
         tools()
-        res = ig.fetch(url, cookies_file(), ydl_opts(work))
-        vids = [i for i in res["items"] if i["type"] == "video"][:10]
-        if not vids:
-            tell_owner("no_video", f"no video among {len(res['items'])} item(s): "
-                                   f"{','.join(i['type'] for i in res['items'])}")
-            return
-        # 1) by URL: Telegram fetches the file from Instagram's CDN itself
-        if len(vids) == 1:
-            r = tg("sendVideo", chat_id=chat_id, video=vids[0]["url"], supports_streaming=True, **biz)
-        else:
-            r = tg("sendMediaGroup", chat_id=chat_id, media=[{"type": "video", "media": v["url"]} for v in vids], **biz)
-        if r.get("ok"):
-            log("job_ok", owner_id, lang=lang, platform="ig", fmt="mp4", source="business",
-                ms=int((time.time() - t0) * 1000), detail=f"business by url {url}: {len(vids)} video(s)")
-            return
-        trace(f"[biz] by-url refused: {str(r)[:200]}")
-        # 2) download and upload the first video
-        p = work / "biz.mp4"
-        n = ig.download(vids[0], p, MAX_BYTES)
-        data = {"chat_id": chat_id, "business_connection_id": bc_id, "supports_streaming": "true",
-                "reply_parameters": json.dumps(biz["reply_parameters"])}
-        r = tg_upload("sendVideo", "video", p, timeout=max(30, DEADLINE - (time.time() - t0)), **data)
-        if r.get("ok") or r.get("uncertain"):
-            log("job_ok", owner_id, lang=lang, platform="ig", fmt="mp4", source="business", bytes=n,
-                ms=int((time.time() - t0) * 1000), detail="business upload" + (" (unconfirmed)" if r.get("uncertain") else ""))
-        else:
-            raise JobError("fail", detail=f"business upload: {str(r)[:300]}")
+        if kind == "ig":
+            res = ig.fetch_story(url, cookies_file()) if ig.story_target(url) else ig.fetch(url, cookies_file(), ydl_opts(work))
+            items = res["items"]
+            sent = send_by_url(chat_id, items, "")
+            if sent is True:
+                return ok(None, f"by url: {len(items)} item(s)")
+            if sent == "partial":
+                raise JobError("fail", detail="by url: only part of the album was accepted")
+            files, total = [], 0
+            for n, it in enumerate(items):
+                p = work / f"b{n:02d}.{'mp4' if it['type'] == 'video' else 'jpg'}"
+                try:
+                    total += ig.download(it, p, MAX_BYTES if it["type"] == "video" else 10 * 1024 * 1024)
+                    files.append((p, it["type"]))
+                except ig.IGError:
+                    pass
+            if not files:
+                raise JobError("too_big", detail=f"all {len(items)} item(s) over the size limit")
+            check(send_media(chat_id, files, "", left()))
+            return ok(total, f"upload: {len(files)} of {len(items)} item(s)")
+        # YouTube: video only, squeezed under 50 MB
+        info = with_ladder(lambda c: probe(url, work, c), kind, t0, lambda k: None)
+        if info.get("is_live"):
+            raise JobError("live")
+        dur = int(info.get("duration") or 0)
+        if dur > MAX_DURATION:
+            raise JobError("too_long")
+        h = pick_height(info)
+        while True:
+            path = with_ladder(lambda c: download_video(url, work, c, h), kind, t0, lambda k: None)
+            if path.stat().st_size <= MAX_BYTES:
+                break
+            lower = [x for x in (720, 480, 360, 240, 144) if x < h]
+            if not lower:
+                raise JobError("too_big")
+            for f in work.iterdir():
+                if f.suffix in (".mp4", ".mkv", ".webm"):
+                    f.unlink()
+            h = lower[0]
+        r = deliver("sendVideo", "video", path, left(), chat_id=chat_id, supports_streaming="true", duration=dur,
+                    width=info.get("width") or "", height=info.get("height") or "")
+        check(r)
+        ok(path.stat().st_size, f"youtube {h}p")
     except Exception as e:
         key = getattr(e, "key", None) or classify_error(str(e))
         if key not in tx:
             key = "fail"
         tell_owner(key, getattr(e, "detail", None) or repr(e))
     finally:
+        BIZ.clear(); REPLY.clear()
         shutil.rmtree(work, ignore_errors=True)
 
 

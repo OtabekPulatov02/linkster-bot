@@ -27,14 +27,14 @@ def handle_business(u):
         return
     text = m.get("text") or m.get("caption") or ""
     url, kind = clean_url(text)
-    if kind != "ig" or not ig.shortcode(url):      # only Instagram posts and reels, never stories or profiles
+    if not url or (kind == "ig" and not (ig.shortcode(url) or ig.story_target(url))):   # profiles etc. are skipped
         return
     conn = (tg("getBusinessConnection", business_connection_id=bc).get("result") or {})
     owner = conn.get("user") or {}
     if not conn.get("is_enabled") or not core.biz_can_reply(conn):
         return
     lang = lang_of(owner)
-    core.log("link", owner.get("id"), lang=lang, platform="ig", fmt="mp4", source="business", **core.who(owner))
+    core.log("link", owner.get("id"), lang=lang, platform=kind, fmt="mp4", source="business", **core.who(owner))
     core.kick_worker({"mode": "business", "bc": bc, "chat_id": m["chat"]["id"], "reply_to": m["message_id"],
                       "url": url, "owner": owner.get("id"), "lang": lang})
 
