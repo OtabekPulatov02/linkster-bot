@@ -14,7 +14,8 @@ class handler(BaseHTTPRequestHandler):
             if p.get("mode") == "business":
                 core.run_business_job(p["bc"], p["chat_id"], p["reply_to"], p["url"], p["owner"], p["lang"])
             else:
-                core.run_job(p["chat_id"], p["msg_id"], p["url"], p["fmt"], p["lang"], p.get("source", "bot"))
+                core.run_job(p["chat_id"], p["msg_id"], p["url"], p["fmt"], p["lang"], p.get("source", "bot"),
+                              p.get("reply_to"))
         except Exception as e:
             print("worker error", repr(e))
         self.send_response(200); self.end_headers(); self.wfile.write(b"done")

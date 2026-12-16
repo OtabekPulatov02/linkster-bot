@@ -48,14 +48,14 @@ T = {
         "photo_only_mp3": "🖼 В этом посте нет звука, только фото. Присылаю фото.",
         "skipped": "⚠️ Часть файлов больше 50 МБ, их Telegram не даёт отправить ботам: {n} шт.",
         "ig_profile": "👤 Это ссылка на профиль, а не на пост. Открой нужный пост или Reels, нажми «Поделиться» → «Копировать ссылку» и пришли её.",
-        "biz_on": ("✅ <b>Автозагрузка Instagram включена.</b>\n\nКогда тебе в личке пришлют ссылку на Reels или видео из Instagram, "
-                   "я сам отвечу на неё этим видео от твоего имени.\n\nВыключить: Настройки → Telegram для бизнеса → Чат-боты → отключить @linkster_bot."),
+        "biz_on": ("✅ <b>Автозагрузка Instagram включена.</b>\n\nКогда в личке пришлют или ты сам отправишь ссылку на Reels или видео из Instagram, "
+                   "я отвечу на неё этим видео от твоего имени.\n\nВыключить: Настройки → Telegram для бизнеса → Чат-боты → отключить @linkster_bot."),
         "biz_noreply": ("⚠️ Я подключён, но без права отвечать на сообщения. Открой Настройки → Telegram для бизнеса → Чат-боты → "
                         "@linkster_bot и включи «Отвечать на сообщения»."),
         "biz_off": "⏸ Автозагрузка Instagram выключена.",
         "biz_help": ("🤖 <b>Автозагрузка Instagram в личных чатах</b> (нужен Telegram Premium)\n\n"
                      "1. Настройки → Telegram для бизнеса → Чат-боты.\n2. Введи @linkster_bot и разреши «Отвечать на сообщения».\n"
-                     "3. Выбери чаты, где бот будет работать.\n\nПосле этого на каждую присланную тебе ссылку на Reels или видео из Instagram "
+                     "3. Выбери чаты, где бот будет работать.\n\nПосле этого на каждую ссылку на Reels или видео из Instagram в личных чатах (твою или собеседника) "
                      "я отвечу самим видео от твоего имени."),
         "story_gone": "⌛ История не найдена: она старше 24 часов, удалена или ссылка неверная. Актуальные можно скачать по ссылке на профиль: instagram.com/stories/<ник>/",
         "story_login": "🔐 Истории Instagram временно недоступны. Попробуй позже, посты и Reels скачиваются как обычно.",
@@ -87,14 +87,14 @@ T = {
         "photo_only_mp3": "🖼 Bu postda ovoz yo'q, faqat rasm. Rasmlarni yuboraman.",
         "skipped": "⚠️ Ba'zi fayllar 50 MB dan katta, Telegram botlarga ularni yuborishga ruxsat bermaydi: {n} ta.",
         "ig_profile": "👤 Bu post emas, profil havolasi. Kerakli post yoki Reels'ni oching, «Ulashish» → «Havolani nusxalash» ni bosing va yuboring.",
-        "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga Instagram Reels yoki video havolasi yuborilsa, "
+        "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga yoki siz Instagram Reels yoki video havolasini yuborsangiz, "
                    "men sizning nomingizdan unga shu video bilan javob beraman.\n\nO'chirish: Sozlamalar → Telegram Business → Chat-botlar → @linkster_bot ni uzing."),
         "biz_noreply": ("⚠️ Men ulandim, lekin xabarlarga javob berish huquqisiz. Sozlamalar → Telegram Business → Chat-botlar → "
                         "@linkster_bot ni ochib, «Xabarlarga javob berish» ni yoqing."),
         "biz_off": "⏸ Instagram avto-yuklash o'chirildi.",
         "biz_help": ("🤖 <b>Shaxsiy chatlarda Instagram avto-yuklash</b> (Telegram Premium kerak)\n\n"
                      "1. Sozlamalar → Telegram Business → Chat-botlar.\n2. @linkster_bot ni kiriting va «Xabarlarga javob berish» ga ruxsat bering.\n"
-                     "3. Bot ishlaydigan chatlarni tanlang.\n\nShundan so'ng sizga yuborilgan har bir Instagram Reels yoki video havolasiga "
+                     "3. Bot ishlaydigan chatlarni tanlang.\n\nShundan so'ng shaxsiy chatlardagi har bir Instagram Reels yoki video havolasiga (sizniki yoki suhbatdoshniki) "
                      "men sizning nomingizdan videoning o'zi bilan javob beraman."),
         "story_gone": "⌛ Hikoya topilmadi: 24 soatdan eski, o'chirilgan yoki havola noto'g'ri. Joriy hikoyalarni profil havolasi orqali yuklash mumkin: instagram.com/stories/<nik>/",
         "story_login": "🔐 Instagram hikoyalari vaqtincha mavjud emas. Keyinroq urinib ko'ring, post va Reels odatdagidek yuklanadi.",
@@ -151,10 +151,19 @@ def tg(method, **data):
         return {"ok": False, "description": str(e)}
 
 
+REPLY = {}   # {"message_id": ...}: media of the current job is sent as a reply to the link
+
+
+def _reply():
+    return {"message_id": REPLY["message_id"], "allow_sending_without_reply": True} if REPLY else None
+
+
 def tg_upload(method, field, path: Path, timeout=200, **data):
     """Upload a file. A 5xx or a timeout does NOT mean failure: Telegram often finishes
     processing a big file after its gateway gave up, so such results are marked uncertain."""
     t = time.time()
+    if _reply() and "reply_parameters" not in data:
+        data["reply_parameters"] = json.dumps(_reply())
     try:
         with open(path, "rb") as f:
             r = requests.post(f"{API}/{method}", data=data, files={field: (path.name, f)}, timeout=timeout)
@@ -202,7 +211,10 @@ def send_media(chat_id, files, caption, timeout):
                 media.append(m)
                 handles[f"f{i}"] = (p.name, open(p, "rb"))
             try:
-                r = requests.post(f"{API}/sendMediaGroup", data={"chat_id": chat_id, "media": json.dumps(media)},
+                form = {"chat_id": chat_id, "media": json.dumps(media)}
+                if _reply():
+                    form["reply_parameters"] = json.dumps(_reply())
+                r = requests.post(f"{API}/sendMediaGroup", data=form,
                                   files=handles, timeout=timeout)
                 last = r.json() if r.text.lstrip().startswith("{") else {"ok": False, "error_code": r.status_code}
             except requests.RequestException as e:
@@ -244,11 +256,14 @@ def send_by_url(chat_id, items, caption):
                 d = {"chat_id": chat_id, it["type"]: it["url"], "caption": cap}
                 if it["type"] == "video":
                     d["supports_streaming"] = True
+                if _reply():
+                    d["reply_parameters"] = _reply()
                 r = requests.post(f"{API}/{m}", json=d, timeout=60).json()
             else:
                 media = [{"type": it["type"], "media": it["url"], **({"caption": cap} if i == 0 and cap else {})}
                          for i, it in enumerate(chunk)]
-                r = requests.post(f"{API}/sendMediaGroup", json={"chat_id": chat_id, "media": media}, timeout=90).json()
+                body = {"chat_id": chat_id, "media": media, **({"reply_parameters": _reply()} if _reply() else {})}
+                r = requests.post(f"{API}/sendMediaGroup", json=body, timeout=90).json()
             if not r.get("ok"):
                 print(f"[by-url] refused: {str(r)[:200]}", file=sys.stderr, flush=True)
                 return False if start == 0 else "partial"
@@ -460,8 +475,11 @@ def download_audio(url, outdir, client, kbps):
     return to_mp3(src, outdir / "audio.mp3", kbps)
 
 
-def run_job(chat_id, msg_id, url, fmt, lang, source="bot"):
+def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
     t0 = time.time()
+    REPLY.clear()
+    if reply_to:
+        REPLY["message_id"] = reply_to
     tx = T[lang]
     kind = clean_url(url)[1]
 

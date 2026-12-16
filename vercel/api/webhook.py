@@ -23,6 +23,8 @@ def handle_business(u):
         return
     m = u["business_message"]
     bc = m.get("business_connection_id")
+    if m.get("sender_business_bot") or (m.get("from") or {}).get("is_bot"):
+        return
     text = m.get("text") or m.get("caption") or ""
     url, kind = clean_url(text)
     if kind != "ig" or not ig.shortcode(url):      # only Instagram posts and reels, never stories or profiles
@@ -30,8 +32,6 @@ def handle_business(u):
     conn = (tg("getBusinessConnection", business_connection_id=bc).get("result") or {})
     owner = conn.get("user") or {}
     if not conn.get("is_enabled") or not core.biz_can_reply(conn):
-        return
-    if (m.get("from") or {}).get("id") == owner.get("id"):   # the owner's own messages are left alone
         return
     lang = lang_of(owner)
     core.log("link", owner.get("id"), lang=lang, platform="ig", fmt="mp4", source="business", **core.who(owner))
@@ -58,7 +58,9 @@ def handle(u):
         tg("answerCallbackQuery", callback_query_id=cq["id"])
         tg("editMessageText", chat_id=msg["chat"]["id"], message_id=msg["message_id"], text=T[lang]["queue"])
         core.log("link", msg["chat"]["id"], lang=lang, platform=kind, fmt=fmt, source="bot", **core.who(cq.get("from")))
-        core.kick_worker({"chat_id": msg["chat"]["id"], "msg_id": msg["message_id"], "url": url, "fmt": fmt, "lang": lang})
+        link_id = (msg.get("reply_to_message") or {}).get("message_id")
+        core.kick_worker({"chat_id": msg["chat"]["id"], "msg_id": msg["message_id"], "url": url, "fmt": fmt, "lang": lang,
+                          "reply_to": link_id})
         return
     m = u.get("message") or {}
     if not m or "from" not in m:
