@@ -30,6 +30,10 @@
     "api/keepalive.py": {
       "maxDuration": 20,
       "includeFiles": "core.py"
+    },
+    "api/broadcast.py": {
+      "maxDuration": 60,
+      "includeFiles": "core.py"
     }
   },
   "rewrites": [
