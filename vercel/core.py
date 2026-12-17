@@ -135,7 +135,31 @@ def clean_url(text):
     host = (urlparse(url).hostname or "").lower()
     host = host[4:] if host.startswith("www.") else host
     kind = ALLOWED.get(host)
+    if kind == "ig" and urlparse(url).path.startswith(("/share/", "/s/share")):
+        url = resolve_share(url)
     return (url, kind) if kind else (None, "bad_host")
+
+
+def resolve_share(url):
+    """Instagram's mobile 'Share' gives instagram.com/share/<code>: a redirect to the real /reel/ or /p/ link.
+    Follow it (no login needed); on any failure keep the original link."""
+    cur = url
+    try:
+        for _ in range(4):
+            r = requests.get(cur, allow_redirects=False, timeout=8,
+                             headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"})
+            loc = r.headers.get("Location")
+            if r.status_code not in (301, 302, 303, 307, 308) or not loc:
+                break
+            cur = requests.compat.urljoin(cur, loc)
+            if "/share/" not in urlparse(cur).path:
+                break
+        if "login" in urlparse(cur).path:
+            return url
+        return cur
+    except Exception as e:
+        trace(f"[share] resolve failed {repr(e)[:150]}")
+        return url
 
 
 def classify_error(err: str) -> str:
