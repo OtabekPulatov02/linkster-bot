@@ -106,6 +106,7 @@ td{padding:10px 8px;border-top:1px solid var(--line);font-weight:600;white-space
       <div class="p"><h3>Язык пользователей</h3><div id="b-lang"></div></div>
       <div class="p"><h3>Ошибки</h3><div id="b-err"></div></div>
       <div class="p"><h3>Топ пользователей <span>по загрузкам</span></h3><div id="b-top"></div></div>
+      <div class="p"><h3>Рефералы <span>кто привёл новых пользователей</span></h3><div id="b-refs"></div></div>
     </div>
 
     <div class="p" style="margin-top:12px"><h3>Последние загрузки <span><span id="t-avg"></span> <a class="btn" href="/admin/history" style="margin-left:10px;padding:7px 12px;text-decoration:none">Все загрузки →</a></span></h3>
@@ -157,6 +158,7 @@ function render(s){
   stacked('ch1',s.daily);line('ch2',s.daily);
   bars('b-plat',s.by_platform,PL);bars('b-fmt',s.by_fmt);bars('b-src',s.by_source,SRC);bars('b-lang',s.by_lang,LG);
   $('b-err').innerHTML=s.errors.length?s.errors.map(e=>`<div class="bar"><div><span>${ERR[e.err]||e.err}</span><span>${N(e.n)}</span></div></div>`).join(''):'<div class="empty">Ошибок нет 🎉</div>';
+  $('b-refs').innerHTML=(s.refs||[]).length?s.refs.map((u,i)=>`<div class="bar"><div><span>${i+1}. ${who(u)}</span><span>${N(u.n)}</span></div></div>`).join(''):'<div class="empty">Пока никто не пришёл по реферальной ссылке</div>';
   $('b-top').innerHTML=s.top_users.length?s.top_users.map((u,i)=>`<div class="bar"><div><span>${i+1}. ${who(u)}</span><span>${N(u.n)}</span></div></div>`).join(''):'<div class="empty">Пока нет данных</div>';
   $('t-avg').textContent='среднее время: '+(t.avg_ms/1000).toFixed(1)+' с';
   $('rec').innerHTML=s.recent.length?s.recent.map(r=>{const d=new Date(r.ts);

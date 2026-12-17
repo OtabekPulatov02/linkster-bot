@@ -24,7 +24,8 @@ T = {
         "start": ("👋 <b>Привет!</b>\n\nПришли ссылку на видео из <b>YouTube</b> или <b>Instagram</b> "
                   "(Reels, посты, истории, Shorts), и я пришлю файл в <b>MP4</b> или <b>MP3</b>.\n\n"
                   "Лимит Telegram для ботов — 50 МБ: длинные видео сжимаются по качеству.\n"
-                  "Я ничего не храню у себя: файл остаётся только в этом чате — перешли его куда нужно."),
+                  "Я ничего не храню у себя: файл остаётся только в этом чате — перешли его куда нужно.\n\n"
+                  "💡 Добавь меня в группу — буду отвечать видео на ссылки. В любом чате: <code>@linkster_bot ссылка</code>."),
         "choose": "Что скачать?", "mp4": "🎬 MP4 (видео)", "mp3": "🎵 MP3 (звук)",
         "no_url": "🔗 Пришли ссылку на YouTube или Instagram.",
         "bad_host": "😕 Поддерживаются только ссылки YouTube и Instagram.",
@@ -58,6 +59,14 @@ T = {
                      "1. Настройки → Telegram для бизнеса → Чат-боты.\n2. Введи @linkster_bot и разреши «Отвечать на сообщения».\n"
                      "3. Выбери чаты, где бот будет работать.\n\nПосле этого на каждую ссылку на Instagram или YouTube в личных чатах (твою или собеседника) "
                      "я отвечу самим файлом от твоего имени. YouTube — до 50 МБ."),
+        "done": "✅ Готово! Если бот пригодился — поделись им с друзьями 🙌",
+        "share_btn": "↗️ Поделиться Linkster",
+        "share_text": "Скачиваю видео из Instagram и YouTube прямо в Telegram — попробуй:",
+        "group_hi": "👋 Привет! Кидайте сюда ссылки на Instagram или YouTube — я отвечу самим видео.",
+        "inline_title": "📥 Отправить видео",
+        "inline_yt": "YouTube в инлайне пока не работает — открой бота",
+        "inline_help": "Вставь ссылку на Instagram после @linkster_bot",
+        "inline_open": "Открыть Linkster",
         "story_gone": "⌛ История не найдена: она старше 24 часов, удалена или ссылка неверная. Актуальные можно скачать по ссылке на профиль: instagram.com/stories/<ник>/",
         "story_login": "🔐 Истории Instagram временно недоступны. Попробуй позже, посты и Reels скачиваются как обычно.",
     },
@@ -65,7 +74,8 @@ T = {
         "start": ("👋 <b>Salom!</b>\n\n<b>YouTube</b> yoki <b>Instagram</b> (Reels, post, hikoyalar, Shorts) havolasini yuboring — "
                   "men uni <b>MP4</b> yoki <b>MP3</b> qilib yuboraman.\n\n"
                   "Telegram botlar uchun limit — 50 MB: uzun videolar sifati pasaytiriladi.\n"
-                  "Men hech narsa saqlamayman: fayl faqat shu chatda qoladi — kerakli joyga yuboring."),
+                  "Men hech narsa saqlamayman: fayl faqat shu chatda qoladi — kerakli joyga yuboring.\n\n"
+                  "💡 Meni guruhga qo'shing — havolalarga video bilan javob beraman. Istalgan chatda: <code>@linkster_bot havola</code>."),
         "choose": "Nimani yuklab olay?", "mp4": "🎬 MP4 (video)", "mp3": "🎵 MP3 (ovoz)",
         "no_url": "🔗 YouTube yoki Instagram havolasini yuboring.",
         "bad_host": "😕 Faqat YouTube va Instagram havolalari qo'llab-quvvatlanadi.",
@@ -98,6 +108,14 @@ T = {
                      "1. Sozlamalar → Telegram Business → Chat-botlar.\n2. @linkster_bot ni kiriting va «Xabarlarga javob berish» ga ruxsat bering.\n"
                      "3. Bot ishlaydigan chatlarni tanlang.\n\nShundan so'ng shaxsiy chatlardagi har bir Instagram yoki YouTube havolasiga (sizniki yoki suhbatdoshniki) "
                      "men sizning nomingizdan faylning o'zi bilan javob beraman. YouTube — 50 MB gacha."),
+        "done": "✅ Tayyor! Bot foydali bo'lsa — do'stlaringizga ulashing 🙌",
+        "share_btn": "↗️ Linkster'ni ulashish",
+        "share_text": "Instagram va YouTube videolarini to'g'ridan-to'g'ri Telegramga yuklayman — sinab ko'ring:",
+        "group_hi": "👋 Salom! Bu yerga Instagram yoki YouTube havolalarini tashlang — men videoning o'zi bilan javob beraman.",
+        "inline_title": "📥 Videoni yuborish",
+        "inline_yt": "YouTube inline rejimda hozircha ishlamaydi — botni oching",
+        "inline_help": "@linkster_bot dan keyin Instagram havolasini qo'ying",
+        "inline_open": "Linkster'ni ochish",
         "story_gone": "⌛ Hikoya topilmadi: 24 soatdan eski, o'chirilgan yoki havola noto'g'ri. Joriy hikoyalarni profil havolasi orqali yuklash mumkin: instagram.com/stories/<nik>/",
         "story_login": "🔐 Instagram hikoyalari vaqtincha mavjud emas. Keyinroq urinib ko'ring, post va Reels odatdagidek yuklanadi.",
         "credit": "@linkster_bot yordamida yuklab olindi",
@@ -439,6 +457,17 @@ def cookies_file():
     return str(p)
 
 
+BOT_USERNAME = "linkster_bot"
+
+
+def share_kb(lang, uid):
+    from urllib.parse import quote
+    tx = T.get(lang, T["ru"])
+    link = f"https://t.me/{BOT_USERNAME}?start=ref_{uid}"
+    return {"inline_keyboard": [[{"text": tx["share_btn"],
+                                  "url": f"https://t.me/share/url?url={quote(link)}&text={quote(tx['share_text'])}"}]]}
+
+
 def admin_id():
     try:
         return int(os.environ.get("ADMIN_TG_ID") or 0) or None
@@ -623,13 +652,20 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         log("job_fail", chat_id, lang=lang, platform=kind, fmt=fmt, source=source,
             ms=int((time.time() - t0) * 1000), err=err, detail=detail)
 
+    def done():
+        """The status message becomes a short 'done' note with a share button (growth loop)."""
+        r = tg("editMessageText", chat_id=chat_id, message_id=msg_id, text=tx["done"],
+               reply_markup=share_kb(lang, chat_id))
+        if not r.get("ok"):
+            tg("deleteMessage", chat_id=chat_id, message_id=msg_id)
+
     def finish(r, nbytes, note=None):
         if r.get("uncertain"):
             raise JobError("tg_timeout", detail=f"telegram upload unconfirmed: {r.get('description', '')}; "
                                                 f"{r.get('_size', '?')} B, {r.get('_secs', '?')} s"[:300])
         if not r.get("ok"):
             raise JobError("fail", detail=f"telegram upload: {str(r)[:300]}")
-        tg("deleteMessage", chat_id=chat_id, message_id=msg_id)
+        done()
         ok_log(nbytes, detail=note)
 
     def ladder(fn):
@@ -681,7 +717,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         status("upload")
         sent = send_by_url(chat_id, items, cap)
         if sent is True:
-            tg("deleteMessage", chat_id=chat_id, message_id=msg_id)
+            done()
             ok_log(None, detail=f"ig by url: {len(items)} item(s)")
             return True
         if sent == "partial":   # some albums went out; do not resend them
@@ -786,7 +822,7 @@ def biz_can_reply(conn: dict) -> bool:
     return bool(r.get("can_reply")) if isinstance(r, dict) else bool(conn.get("can_reply"))
 
 
-def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang):
+def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="business"):
     """Reply in the owner's private chat, on their behalf, with the media behind the link: Instagram posts,
     reels, carousels and stories, or a YouTube video (up to Telegram's 50 MB). Failures never reach that chat:
     they go to the owner's chat with the bot."""
@@ -796,18 +832,23 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang):
     kind = clean_url(url)[1]
     svc = "Instagram" if kind == "ig" else "YouTube"
     REPLY.clear(); REPLY["message_id"] = reply_to
-    BIZ.clear(); BIZ["business_connection_id"] = bc_id
+    BIZ.clear()
+    if bc_id:
+        BIZ["business_connection_id"] = bc_id
+    group = source == "group"
+    cap = "📥 @" + BOT_USERNAME if group else ""   # in groups the bot speaks as itself: sign it
 
     def ok(nbytes, detail):
-        log("job_ok", owner_id, lang=lang, platform=kind, fmt="mp4", source="business", bytes=nbytes,
+        log("job_ok", owner_id, lang=lang, platform=kind, fmt="mp4", source=source, bytes=nbytes,
             ms=int((time.time() - t0) * 1000), detail=f"business {url}: {detail}"[:600])
 
     def tell_owner(key, detail):
         reason = tx.get(key, tx["fail"]).format(svc=svc, m=MAX_DURATION // 60, n="?")
         BIZ.clear(); REPLY.clear()   # this message goes from the bot to the owner, not into their chat
-        tg("sendMessage", chat_id=owner_id, text=tx["biz_fail"].format(url=url, reason=reason),
-           disable_web_page_preview=True)
-        log("job_fail", owner_id, lang=lang, platform=kind, fmt="mp4", source="business", err=key,
+        if not group:                # in groups failures stay silent
+            tg("sendMessage", chat_id=owner_id, text=tx["biz_fail"].format(url=url, reason=reason),
+               disable_web_page_preview=True)
+        log("job_fail", owner_id, lang=lang, platform=kind, fmt="mp4", source=source, err=key,
             ms=int((time.time() - t0) * 1000), detail=f"business {url}: {detail}"[:600])
 
     def left():
@@ -823,7 +864,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang):
         if kind == "ig":
             res = ig.fetch_story(url, cookies_file()) if ig.story_target(url) else ig.fetch(url, cookies_file(), ydl_opts(work))
             items = res["items"]
-            sent = send_by_url(chat_id, items, "")
+            sent = send_by_url(chat_id, items, cap)
             if sent is True:
                 return ok(None, f"by url: {len(items)} item(s)")
             if sent == "partial":
@@ -838,7 +879,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang):
                     pass
             if not files:
                 raise JobError("too_big", detail=f"all {len(items)} item(s) over the size limit")
-            check(send_media(chat_id, files, "", left()))
+            check(send_media(chat_id, files, cap, left()))
             return ok(total, f"upload: {len(files)} of {len(items)} item(s)")
         # YouTube: video only, squeezed under 50 MB
         info = with_ladder(lambda c: probe(url, work, c), kind, t0, lambda k: None)
@@ -859,7 +900,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang):
                 if f.suffix in (".mp4", ".mkv", ".webm"):
                     f.unlink()
             h = lower[0]
-        r = deliver("sendVideo", "video", path, left(), chat_id=chat_id, supports_streaming="true", duration=dur,
+        r = deliver("sendVideo", "video", path, left(), chat_id=chat_id, caption=cap, supports_streaming="true", duration=dur,
                     width=info.get("width") or "", height=info.get("height") or "")
         check(r)
         ok(path.stat().st_size, f"youtube {h}p")
@@ -875,7 +916,41 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang):
         shutil.rmtree(work, ignore_errors=True)
 
 
-UPDATES = ["message", "callback_query", "business_connection", "business_message"]
+UPDATES = ["message", "callback_query", "business_connection", "business_message", "inline_query"]
+
+PROFILE = {
+    "": ("Скачать видео из Instagram и YouTube в Telegram: Reels, посты, фото, истории, Shorts. MP4 и MP3.",
+         "📥 Linkster — скачивай видео и музыку из Instagram и YouTube прямо в Telegram.\n\n"
+         "• Reels, посты, карусели, истории, Shorts и видео YouTube\n• MP4 или MP3 одним нажатием\n"
+         "• Работает в группах и в любом чате: @linkster_bot <ссылка>\n"
+         "• Telegram Premium: отвечает видео в твоих личных чатах (/business)\n\nПросто пришли ссылку 👇",
+         [("start", "Как пользоваться"), ("business", "Автозагрузка в личных чатах (Premium)")]),
+    "uz": ("Instagram va YouTube videolarini Telegramga yuklash: Reels, post, rasm, hikoya, Shorts. MP4 va MP3.",
+           "📥 Linkster — Instagram va YouTube video va musiqalarini to'g'ridan-to'g'ri Telegramga yuklang.\n\n"
+           "• Reels, postlar, karusellar, hikoyalar, Shorts va YouTube videolari\n• Bir bosishda MP4 yoki MP3\n"
+           "• Guruhlarda va istalgan chatda ishlaydi: @linkster_bot <havola>\n"
+           "• Telegram Premium: shaxsiy chatlarda video bilan javob beradi (/business)\n\nShunchaki havola yuboring 👇",
+           [("start", "Qanday foydalanish"), ("business", "Shaxsiy chatlarda avto-yuklash (Premium)")]),
+    "en": ("Download Instagram and YouTube videos in Telegram: Reels, posts, photos, stories, Shorts. MP4 & MP3.",
+           "📥 Linkster — download videos and music from Instagram and YouTube right in Telegram.\n\n"
+           "• Reels, posts, carousels, stories, Shorts and YouTube videos\n• MP4 or MP3 in one tap\n"
+           "• Works in groups and in any chat: @linkster_bot <link>\n"
+           "• Telegram Premium: replies with the video in your private chats (/business)\n\nJust send a link 👇",
+           [("start", "How to use"), ("business", "Auto-download in private chats (Premium)")]),
+}
+
+
+def ensure_profile():
+    """Bot description, short description and command hints in ru (default), uz and en: what people see
+    in Telegram search and before pressing Start."""
+    res = {}
+    for lang, (short, desc, cmds) in PROFILE.items():
+        lc = {"language_code": lang} if lang else {}
+        a = tg("setMyShortDescription", short_description=short, **lc).get("ok")
+        b = tg("setMyDescription", description=desc, **lc).get("ok")
+        c = tg("setMyCommands", commands=[{"command": k, "description": d} for k, d in cmds], **lc).get("ok")
+        res[lang or "default"] = bool(a and b and c)
+    return res
 
 
 def ensure_webhook():

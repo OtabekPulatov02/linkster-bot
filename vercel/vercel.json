@@ -44,6 +44,18 @@
     {
       "source": "/admin",
       "destination": "/admin.html"
+    },
+    {
+      "source": "/ru",
+      "destination": "/lp-ru.html"
+    },
+    {
+      "source": "/uz",
+      "destination": "/lp-uz.html"
+    },
+    {
+      "source": "/en",
+      "destination": "/lp-en.html"
     }
   ],
   "crons": [

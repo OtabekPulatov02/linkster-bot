@@ -66,5 +66,10 @@ class handler(BaseHTTPRequestHandler):
         if r.status_code != 200:
             return self._send(403, b'{"error":"denied"}')
         data = r.json()
+        try:
+            rr = requests.post(f"{SB()}/rest/v1/rpc/linkster_refs", timeout=10, headers=HDR(), json={"p_key": key})
+            data["refs"] = rr.json() if rr.status_code == 200 else []
+        except Exception:
+            data["refs"] = []
         fill_names(data)
         self._send(200, json.dumps(data, ensure_ascii=False).encode())

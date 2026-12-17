@@ -62,9 +62,62 @@ def handle_cookie_upload(m, doc):
     core.kick_worker({"mode": "health", "notify_ok": True})
 
 
+def handle_inline(q):
+    """@linkster_bot <link> in any chat: Instagram media straight from Instagram's CDN, sent 'via @linkster_bot'."""
+    import ig
+    lang = lang_of(q.get("from") or {})
+    tx = T[lang]
+    button = {"text": tx["inline_open"], "start_parameter": f"inline_{(q.get('from') or {}).get('id', '')}"}
+    url, kind = clean_url(q.get("query") or "")
+    results = []
+    if kind == "ig" and (ig.shortcode(url) or ig.story_target(url)):
+        try:
+            params = {"quiet": True, "no_warnings": True, "skip_download": True, "socket_timeout": 15}
+            ck = core.cookies_file()
+            if ck:
+                params["cookiefile"] = ck
+            if os.environ.get("PROXY_URL"):
+                params["proxy"] = os.environ["PROXY_URL"]
+            res = ig.fetch_story(url, ck) if ig.story_target(url) else ig.fetch(url, ck, params)
+            for n, it in enumerate(res["items"][:10]):
+                base = {"id": f"{n}", "caption": "📥 @linkster_bot", "title": tx["inline_title"]}
+                if it["type"] == "video":
+                    results.append({**base, "type": "video", "video_url": it["url"], "mime_type": "video/mp4",
+                                    "thumbnail_url": it.get("thumb") or it["url"]})
+                else:
+                    results.append({**base, "type": "photo", "photo_url": it["url"], "thumbnail_url": it["url"]})
+            core.log("link", (q.get("from") or {}).get("id"), lang=lang, platform="ig", fmt="mp4", source="inline",
+                     **core.who(q.get("from")))
+        except Exception as e:
+            print("inline ig failed", repr(e)[:300])
+    elif kind == "yt":
+        button = {"text": tx["inline_yt"], "start_parameter": "inline_yt"}
+    if not url:
+        button = {"text": tx["inline_help"], "start_parameter": "inline_help"}
+    tg("answerInlineQuery", inline_query_id=q["id"], results=results, cache_time=300, is_personal=False, button=button)
+
+
+def handle_group(m, text):
+    """In groups: answer Instagram/YouTube links with the media itself, as the bot (signed @linkster_bot)."""
+    import ig
+    if text.startswith("/start"):
+        return tg("sendMessage", chat_id=m["chat"]["id"], text=T[lang_of(m["from"])]["group_hi"])
+    if m.get("via_bot") or (m.get("from") or {}).get("is_bot"):
+        return
+    url, kind = clean_url(text)
+    if not url or (kind == "ig" and not (ig.shortcode(url) or ig.story_target(url))):
+        return
+    lang = lang_of(m["from"])
+    core.log("link", m["from"]["id"], lang=lang, platform=kind, fmt="mp4", source="group", **core.who(m["from"]))
+    core.kick_worker({"mode": "business", "bc": None, "chat_id": m["chat"]["id"], "reply_to": m["message_id"],
+                      "url": url, "owner": m["from"]["id"], "lang": lang, "source": "group"})
+
+
 def handle(u):
     if "business_connection" in u or "business_message" in u:
         return handle_business(u)
+    if "inline_query" in u:
+        return handle_inline(u["inline_query"])
     if "callback_query" in u:
         cq = u["callback_query"]
         msg = cq.get("message") or {}
@@ -93,11 +146,16 @@ def handle(u):
     if doc and m["from"]["id"] == core.admin_id() and m["chat"]["type"] == "private":
         return handle_cookie_upload(m, doc)
     text = m.get("text") or m.get("caption") or ""
+    if m["chat"].get("type") in ("group", "supergroup"):
+        return handle_group(m, text)
     if text.startswith("/business"):
         tg("sendMessage", chat_id=chat, text=T[lang]["biz_help"], parse_mode="HTML")
         return
     if text.startswith(("/start", "/help")):
-        core.log("start", m["from"]["id"], lang=lang, source="bot", **core.who(m["from"]))
+        arg = text.split(maxsplit=1)[1] if " " in text else ""
+        ref = arg[4:] if arg.startswith("ref_") and arg[4:].isdigit() and arg[4:] != str(m["from"]["id"]) else None
+        core.log("start", m["from"]["id"], lang=lang, source="bot", detail=(f"ref:{ref}" if ref else (arg[:40] or None)),
+                 **core.who(m["from"]))
         tg("sendMessage", chat_id=chat, text=T[lang]["start"], parse_mode="HTML")
         return
     url, kind = clean_url(text)
