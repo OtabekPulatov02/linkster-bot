@@ -68,7 +68,7 @@ T = {
         "inline_help": "Вставь ссылку на Instagram после @linkster_bot",
         "inline_open": "Открыть Linkster",
         "story_gone": "⌛ История не найдена: она старше 24 часов, удалена или ссылка неверная. Актуальные можно скачать по ссылке на профиль: instagram.com/stories/<ник>/",
-        "story_login": "🔐 Истории Instagram временно недоступны. Попробуй позже, посты и Reels скачиваются как обычно.",
+        "story_login": "🔐 Истории Instagram пока не скачиваются: Instagram отдаёт их только вошедшим пользователям. Посты и Reels работают как обычно.",
     },
     "uz": {
         "start": ("👋 <b>Salom!</b>\n\n<b>YouTube</b> yoki <b>Instagram</b> (Reels, post, hikoyalar, Shorts) havolasini yuboring — "
@@ -117,7 +117,7 @@ T = {
         "inline_help": "@linkster_bot dan keyin Instagram havolasini qo'ying",
         "inline_open": "Linkster'ni ochish",
         "story_gone": "⌛ Hikoya topilmadi: 24 soatdan eski, o'chirilgan yoki havola noto'g'ri. Joriy hikoyalarni profil havolasi orqali yuklash mumkin: instagram.com/stories/<nik>/",
-        "story_login": "🔐 Instagram hikoyalari vaqtincha mavjud emas. Keyinroq urinib ko'ring, post va Reels odatdagidek yuklanadi.",
+        "story_login": "🔐 Instagram hikoyalari hozircha yuklanmaydi: Instagram ularni faqat tizimga kirgan foydalanuvchilarga beradi. Post va Reels odatdagidek ishlaydi.",
         "credit": "@linkster_bot yordamida yuklab olindi",
     },
 }
@@ -166,7 +166,8 @@ def classify_error(err: str) -> str:
     e = err.lower()
     if "there is no video in this post" in e:
         return "no_video"
-    if any(s in e for s in ("age-restricted", "age restricted", "confirm your age", "inappropriate for some users")):
+    if any(s in e for s in ("age-restricted", "age restricted", "confirm your age", "inappropriate for some users",
+                            "isn't available to everyone", "can't be seen by certain audiences")):
         return "age"
     if any(s in e for s in ("not available in your country", "geo restrict", "geo-restrict", "blocked it in your country",
                             "not made this video available in your country")):
@@ -673,6 +674,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         trace(f"[job] fail err={err} url={url} detail={(detail or '')[:600]}")
         if err == "login" and kind == "yt":
             alert_admin("yt_login", COOKIES_DEAD)
+        if err == "story_login":
+            alert_admin("ig_session", IG_COOKIES_NEEDED, every=24 * 3600)
         log("job_fail", chat_id, lang=lang, platform=kind, fmt=fmt, source=source,
             ms=int((time.time() - t0) * 1000), err=err, detail=detail)
 
@@ -935,9 +938,19 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
         tell_owner(key, getattr(e, "detail", None) or repr(e))
         if key == "login" and kind == "yt":
             alert_admin("yt_login", COOKIES_DEAD)
+        if key == "story_login":
+            alert_admin("ig_session", IG_COOKIES_NEEDED, every=24 * 3600)
     finally:
         BIZ.clear(); REPLY.clear()
         shutil.rmtree(work, ignore_errors=True)
+
+
+IG_COOKIES_NEEDED = ("📸 <b>Для историй Instagram нужна сессия Instagram.</b>\n\n"
+                     "Истории Instagram отдаёт только вошедшему пользователю. Сделай так один раз:\n"
+                     "1. Chrome → окно инкогнито → войди в <b>запасной</b> Instagram-аккаунт.\n"
+                     "2. «Get cookies.txt LOCALLY» → Export на instagram.com.\n"
+                     "3. Закрой окно и пришли файл <code>cookies.txt</code> сюда.\n\n"
+                     "Можно прислать вместе с cookies YouTube одним файлом — я сохраню оба.")
 
 
 UPDATES = ["message", "callback_query", "business_connection", "business_message", "inline_query"]
