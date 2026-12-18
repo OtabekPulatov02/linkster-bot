@@ -544,6 +544,8 @@ def instagram_check():
         u = (ig._api(sess, "users/web_profile_info/", {"username": "instagram"}).get("data") or {}).get("user")
         return ("ok", "profile api ok") if u else ("dead", "empty profile answer")
     except ig.IGError as e:
+        if e.key == "blocked":   # 429 / non-JSON: Instagram throttles the server, the session itself may be fine
+            return "busy", f"{e.detail}"[:200]
         return "dead", f"{e.key}: {e.detail}"[:200]
 
 
@@ -555,6 +557,8 @@ def run_health(notify_ok=False):
         lines = ["✅ YouTube: работает." if ok else f"⚠️ YouTube: не пускает ({detail[:150]})",
                  {"ok": "✅ Instagram: вход есть, истории доступны.",
                   "none": "ℹ️ Instagram: cookies нет — истории не скачиваются.",
+                  "busy": "🟡 Instagram: вход есть, но Instagram сейчас ограничивает запросы с сервера (429). Истории "
+                          "попробуют скачаться напрямую по ссылке на конкретную историю.",
                   "dead": f"⚠️ Instagram: сессия не принимается ({igd[:150]})"}[igs]]
         tg("sendMessage", chat_id=admin_id(), text="\n".join(lines))
         return

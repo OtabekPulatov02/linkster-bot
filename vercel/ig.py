@@ -254,6 +254,20 @@ def fetch_story(url, cookie_path=None):
         raise IGError("story_login", "no instagram session in cookies")
     kind, ref, sid = t
     owner = ref if kind == "user" else ""
+    if sid:
+        # a single story: ask for that media directly; no username lookup, which Instagram rate-limits hard
+        try:
+            info = _api(s, f"media/{sid}/info/")
+            media = info.get("items") or []
+            if media:
+                items = []
+                for m in media:
+                    items += _items_from_product(m)["items"]
+                owner = owner or ((media[0].get("user") or {}).get("username") or "")
+                return {"items": items, "caption": "", "owner": owner, "story": True}
+        except IGError as e:
+            if e.key == "story_login":
+                raise
     if kind == "user":
         u = (_api(s, "users/web_profile_info/", {"username": ref}).get("data") or {}).get("user")
         if not u:
