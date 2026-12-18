@@ -48,6 +48,7 @@ T = {
         "fallback_mp3": "📦 Видео не помещается в лимит Telegram для ботов (50 МБ), присылаю звук в MP3.",
         "photo_only_mp3": "🖼 В этом посте нет звука, только фото. Присылаю фото.",
         "skipped": "⚠️ Часть файлов больше 50 МБ, их Telegram не даёт отправить ботам: {n} шт.",
+        "ig_audio": "🎵 Это ссылка на страницу звука, а не на видео. Открой сам Reels с этим звуком → «Поделиться» → «Копировать ссылку».",
         "ig_profile": "👤 Это ссылка на профиль, а не на пост. Открой нужный пост или Reels, нажми «Поделиться» → «Копировать ссылку» и пришли её.",
         "biz_on": ("✅ <b>Автозагрузка Instagram и YouTube включена.</b>\n\nКогда в личке пришлют или ты сам отправишь ссылку на Instagram (Reels, пост, фото, историю) или YouTube, "
                    "я отвечу на неё самим файлом от твоего имени.\n\nВыключить: Настройки → Telegram для бизнеса → Чат-боты → отключить @linkster_bot."),
@@ -97,6 +98,7 @@ T = {
         "fallback_mp3": "📦 Video Telegram botlar limitiga (50 MB) sig'maydi, ovozni MP3 da yuboraman.",
         "photo_only_mp3": "🖼 Bu postda ovoz yo'q, faqat rasm. Rasmlarni yuboraman.",
         "skipped": "⚠️ Ba'zi fayllar 50 MB dan katta, Telegram botlarga ularni yuborishga ruxsat bermaydi: {n} ta.",
+        "ig_audio": "🎵 Bu video emas, ovoz sahifasi havolasi. Shu ovozli Reels'ni oching → «Ulashish» → «Havolani nusxalash».",
         "ig_profile": "👤 Bu post emas, profil havolasi. Kerakli post yoki Reels'ni oching, «Ulashish» → «Havolani nusxalash» ni bosing va yuboring.",
         "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga yoki siz Instagram (Reels, post, rasm, hikoya) yoki YouTube havolasini yuborsangiz, "
                    "men sizning nomingizdan unga faylning o\'zi bilan javob beraman.\n\nO'chirish: Sozlamalar → Telegram Business → Chat-botlar → @linkster_bot ni uzing."),
@@ -730,6 +732,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
     def ig_direct():
         """Instagram posts via ig.py: photos, carousels and videos. Returns True when handled."""
         import ig
+        if ig.AUDIO_RE.search(url):
+            raise JobError("ig_audio", detail="audio page link")
         if not ig.shortcode(url) and not ig.story_target(url):
             # a profile, tag or explore link: there is no single post to download
             raise JobError("ig_profile", detail="not a post, reel or story link")

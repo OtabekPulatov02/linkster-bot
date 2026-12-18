@@ -11,7 +11,8 @@ from http.cookiejar import MozillaCookieJar
 
 import requests
 
-SC_RE = re.compile(r"instagram\.com/(?:[A-Za-z0-9_.]+/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]{5,})")
+SC_RE = re.compile(r"instagram\.com/(?:[A-Za-z0-9_.]+/)?(?:p|reel|reels|tv)/(?!audio/)([A-Za-z0-9_-]{5,})")
+AUDIO_RE = re.compile(r"instagram\.com/reels?/audio/")
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/131.0.0.0 Safari/537.36")
 APP_ID = "936619743392459"
@@ -278,16 +279,24 @@ def fetch_story(url, cookie_path=None):
                         items += _items_from_product(m)["items"]
                     owner = owner or ((media[0].get("user") or {}).get("username") or "")
                     return {"items": items, "caption": "", "owner": owner, "story": True}
-                errs.append(f"media info {'app' if mobile else 'web'}: no items")
+                errs.append(f"media info {'app' if mobile else 'web'}: no items "
+                            f"(status={info.get('status')} msg={str(info.get('message'))[:60]} keys={list(info)[:6]})")
             except IGError as e:
                 if e.key == "story_login":
                     raise
                 errs.append(f"{'app' if mobile else 'web'} {e.detail}")
     if kind == "user":
-        try:
-            u = (_api(s, "users/web_profile_info/", {"username": ref}).get("data") or {}).get("user")
-        except IGError as e:
-            raise IGError(e.key, " | ".join(errs + [e.detail]))
+        u, last = None, None
+        for mobile in (False, True):
+            try:
+                u = (_api(s, "users/web_profile_info/", {"username": ref}, mobile=mobile).get("data") or {}).get("user")
+                if u:
+                    break
+            except IGError as e:
+                last = e
+                errs.append(f"profile {'app' if mobile else 'web'}: {e.detail}")
+        if not u and last:
+            raise IGError(last.key, " | ".join(errs))
         if not u:
             raise IGError("story_gone", f"user {ref} not found")
         if u.get("is_private") and not (u.get("followed_by_viewer")):
@@ -295,7 +304,14 @@ def fetch_story(url, cookie_path=None):
         reel_id = u["id"]
     else:
         reel_id = f"highlight:{ref}"
-    data = _api(s, "feed/reels_media/", {"reel_ids": reel_id})
+    try:
+        data = _api(s, "feed/reels_media/", {"reel_ids": reel_id})
+    except IGError as e:
+        errs.append(f"reels web: {e.detail}")
+        try:
+            data = _api(s, "feed/reels_media/", {"reel_ids": reel_id}, mobile=True)
+        except IGError as e2:
+            raise IGError(e2.key, " | ".join(errs + [f"reels app: {e2.detail}"]))
     reel = (data.get("reels") or {}).get(reel_id) or next(iter(data.get("reels_media") or []), None) or {}
     media = reel.get("items") or []
     owner = owner or ((reel.get("user") or {}).get("username") or "")
