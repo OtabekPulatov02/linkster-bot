@@ -1,0 +1,13 @@
+name: rail-probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reachability of UZ railway ticket API
+        run: |
+          curl -s https://ipinfo.io/json | head -c 300; echo
+          for h in https://eticket.railway.uz https://eticket.uzrailpass.uz https://chipta.railway.uz; do
+            echo "== $h"
+            curl -s -o /dev/null -m 20 -w "home %{http_code} %{time_total}s\n" "$h/ru/home" || echo "home failed"
+          done
