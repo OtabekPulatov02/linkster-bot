@@ -228,12 +228,22 @@ def story_target(url):
     return None
 
 
-def _api(s, path, params=None):
-    h = {"X-IG-App-ID": APP_ID, "X-ASBD-ID": "129477", "X-Requested-With": "XMLHttpRequest",
-         "Referer": "https://www.instagram.com/", "Accept": "*/*"}
+MOBILE_UA = "Instagram 309.1.0.41.113 Android (33/13; 420dpi; 1080x2340; samsung; SM-G991B; o1s; exynos2100; en_US; 541635890)"
+
+
+def _api(s, path, params=None, mobile=False):
+    """Instagram private API with the user's session. mobile=True goes to i.instagram.com as the Android app,
+    which Instagram throttles separately from the web endpoint."""
+    if mobile:
+        h = {"User-Agent": MOBILE_UA, "X-IG-App-ID": "567067343352427", "Accept": "*/*"}
+        base = "https://i.instagram.com/api/v1"
+    else:
+        h = {"X-IG-App-ID": APP_ID, "X-ASBD-ID": "129477", "X-Requested-With": "XMLHttpRequest",
+             "Referer": "https://www.instagram.com/", "Accept": "*/*"}
+        base = "https://www.instagram.com/api/v1"
     if s.cookies.get("csrftoken"):
         h["X-CSRFToken"] = s.cookies.get("csrftoken")
-    r = s.get(f"https://www.instagram.com/api/v1/{path}", params=params, headers=h, timeout=15)
+    r = s.get(f"{base}/{path}", params=params, headers=h, timeout=15)
     if r.status_code in (401, 403) or "login_required" in r.text[:300]:
         raise IGError("story_login", f"{path}: http {r.status_code} {r.text[:120]}")
     if r.status_code == 404:
@@ -254,22 +264,30 @@ def fetch_story(url, cookie_path=None):
         raise IGError("story_login", "no instagram session in cookies")
     kind, ref, sid = t
     owner = ref if kind == "user" else ""
+    errs = []
     if sid:
-        # a single story: ask for that media directly; no username lookup, which Instagram rate-limits hard
-        try:
-            info = _api(s, f"media/{sid}/info/")
-            media = info.get("items") or []
-            if media:
-                items = []
-                for m in media:
-                    items += _items_from_product(m)["items"]
-                owner = owner or ((media[0].get("user") or {}).get("username") or "")
-                return {"items": items, "caption": "", "owner": owner, "story": True}
-        except IGError as e:
-            if e.key == "story_login":
-                raise
+        # a single story: ask for that media directly (web, then the app endpoint); no username lookup,
+        # which Instagram rate-limits hard for servers
+        for mobile in (False, True):
+            try:
+                info = _api(s, f"media/{sid}/info/", mobile=mobile)
+                media = info.get("items") or []
+                if media:
+                    items = []
+                    for m in media:
+                        items += _items_from_product(m)["items"]
+                    owner = owner or ((media[0].get("user") or {}).get("username") or "")
+                    return {"items": items, "caption": "", "owner": owner, "story": True}
+                errs.append(f"media info {'app' if mobile else 'web'}: no items")
+            except IGError as e:
+                if e.key == "story_login":
+                    raise
+                errs.append(f"{'app' if mobile else 'web'} {e.detail}")
     if kind == "user":
-        u = (_api(s, "users/web_profile_info/", {"username": ref}).get("data") or {}).get("user")
+        try:
+            u = (_api(s, "users/web_profile_info/", {"username": ref}).get("data") or {}).get("user")
+        except IGError as e:
+            raise IGError(e.key, " | ".join(errs + [e.detail]))
         if not u:
             raise IGError("story_gone", f"user {ref} not found")
         if u.get("is_private") and not (u.get("followed_by_viewer")):
