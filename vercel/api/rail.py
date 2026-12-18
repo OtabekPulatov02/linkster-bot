@@ -21,7 +21,7 @@ def session(host):
     s.headers.update({"User-Agent": UA, "Accept": "application/json", "Accept-Language": "ru",
                       "Origin": host, "Referer": host + "/ru/home"})
     try:
-        s.get(host + "/ru/home", timeout=15)
+        s.get(host + "/ru/home", timeout=8)
     except Exception:
         pass
     tok = s.cookies.get("XSRF-TOKEN")
@@ -32,7 +32,7 @@ def session(host):
 
 def call(s, host, path, body=None):
     url = host + path
-    r = s.post(url, json=body, timeout=25) if body is not None else s.get(url, timeout=25)
+    r = s.post(url, json=body, timeout=12) if body is not None else s.get(url, timeout=12)
     return r
 
 
@@ -91,8 +91,10 @@ class handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "denied"})
         if q.get("probe"):
             out = {}
-            for host in HOSTS:
+            for host in ([q["host"][0]] if q.get("host") else HOSTS):
+                t0 = time.time()
                 s = session(host)
+                out[host + " home"] = {"secs": round(time.time() - t0, 1), "cookies": list(s.cookies.keys())}
                 try:
                     body = json.loads(q["body"][0]) if q.get("body") else None
                     r = call(s, host, q["probe"][0], body)
