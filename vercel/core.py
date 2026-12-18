@@ -534,17 +534,34 @@ def youtube_check():
         return False, f"{classify_error(str(e))}: {str(e)[:200]}"
 
 
+def instagram_check():
+    """Is there a working Instagram session? Returns (state, detail): state is 'ok', 'none' or 'dead'."""
+    import ig
+    sess = ig._session(cookies_file())
+    if not ig._logged_in(sess):
+        return "none", "no sessionid"
+    try:
+        u = (ig._api(sess, "users/web_profile_info/", {"username": "instagram"}).get("data") or {}).get("user")
+        return ("ok", "profile api ok") if u else ("dead", "empty profile answer")
+    except ig.IGError as e:
+        return "dead", f"{e.key}: {e.detail}"[:200]
+
+
 def run_health(notify_ok=False):
-    """Daily (cron) and after a cookie upload: tell the owner when YouTube needs new cookies."""
+    """Daily (cron) and after a cookie upload: tell the owner when YouTube or Instagram need new cookies."""
     ok, detail = youtube_check()
-    if ok:
-        if notify_ok and admin_id():
-            tg("sendMessage", chat_id=admin_id(), text="✅ Cookies работают: YouTube отдаёт видео.")
-        return
+    igs, igd = instagram_check()
     if notify_ok and admin_id():
-        tg("sendMessage", chat_id=admin_id(), text=f"⚠️ С этими cookies YouTube всё ещё не пускает.\n{detail[:300]}")
-    elif detail.startswith("login"):
+        lines = ["✅ YouTube: работает." if ok else f"⚠️ YouTube: не пускает ({detail[:150]})",
+                 {"ok": "✅ Instagram: вход есть, истории доступны.",
+                  "none": "ℹ️ Instagram: cookies нет — истории не скачиваются.",
+                  "dead": f"⚠️ Instagram: сессия не принимается ({igd[:150]})"}[igs]]
+        tg("sendMessage", chat_id=admin_id(), text="\n".join(lines))
+        return
+    if not ok and detail.startswith("login"):
         alert_admin("yt_login", COOKIES_DEAD)
+    if igs == "dead":
+        alert_admin("ig_session", IG_COOKIES_NEEDED, every=24 * 3600)
 
 
 CLIENT_LADDER = [None, ["tv"], ["web_safari"], ["mweb"], ["android_vr"], ["ios"], ["web_embedded"]]

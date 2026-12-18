@@ -54,11 +54,20 @@ def handle_cookie_upload(m, doc):
     if not (st["yt"] or st["ig"]):
         return tg("sendMessage", chat_id=chat, text="В файле нет cookies входа YouTube или Instagram. "
                                                     "Нужен cookies.txt, выгруженный после входа в аккаунт.")
+    # merge: a file with only Instagram cookies must not wipe the stored YouTube ones (and vice versa)
+    old = (core.kv_get("cookies") or {}).get("v") or ""
+    keep = [l for l in old.splitlines() if l.strip() and not l.startswith("#")
+            and not (st["yt"] and "youtube.com" in l.split("\t")[0])
+            and not (st["ig"] and "instagram.com" in l.split("\t")[0])]
+    new = [l for l in body.splitlines() if l.strip() and not l.startswith("# Netscape")]
+    body = "# Netscape HTTP Cookie File\n" + "\n".join(keep + new) + "\n"
+    st["yt"] = st["yt"] or "youtube.com" in "".join(keep)
+    st["ig"] = st["ig"] or "instagram.com" in "".join(keep)
     if not core.kv_set("cookies", body):
         return tg("sendMessage", chat_id=chat, text="Не смог сохранить cookies, база недоступна. Попробуй позже.")
     tg("sendMessage", chat_id=chat, text=(f"🍪 Принял cookies: YouTube — {'да' if st['yt'] else 'нет'}, "
                                           f"Instagram — {'да' if st['ig'] else 'нет'}. Файл из чата удалил.\n"
-                                          "Проверяю YouTube…"))
+                                          "Проверяю…"))
     core.kick_worker({"mode": "health", "notify_ok": True})
 
 
