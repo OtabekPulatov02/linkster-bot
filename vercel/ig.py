@@ -178,15 +178,22 @@ def fetch(url, cookie_path=None, ydl_params=None):
         raise IGError("unsupported", "not a post/reel link")
     errs = []
     if ydl_params is not None:
-        try:
-            res = _ytdlp(url, ydl_params)
-            if res["items"]:
-                res["shortcode"] = sc
-                return res
-        except IGError as e:
-            errs.append(e.detail)
-        except Exception as e:
-            errs.append(f"yt-dlp: {repr(e)[:200]}")
+        # Anonymous first: with the Instagram session attached, Instagram often answers datacenter IPs
+        # with a checkpoint page (HTML instead of JSON) and the whole request fails. The session is only
+        # a fallback for posts that really need a login (private / age-restricted).
+        variants = [("anon", {k: v for k, v in ydl_params.items() if k != "cookiefile"})]
+        if ydl_params.get("cookiefile"):
+            variants.append(("cookies", ydl_params))
+        for tag, params in variants:
+            try:
+                res = _ytdlp(url, params)
+                if res["items"]:
+                    res["shortcode"] = sc
+                    return res
+            except IGError as e:
+                errs.append(f"yt-dlp {tag}: {e.detail}")
+            except Exception as e:
+                errs.append(f"yt-dlp {tag}: {repr(e)[:200]}")
     sessions = [_session()]
     if cookie_path:
         s2 = _session(cookie_path)
