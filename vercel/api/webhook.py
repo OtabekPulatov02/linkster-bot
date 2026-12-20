@@ -57,16 +57,22 @@ def handle_cookie_upload(m, doc):
     # merge: a file with only Instagram cookies must not wipe the stored YouTube ones (and vice versa)
     old = (core.kv_get("cookies") or {}).get("v") or ""
     keep = [l for l in old.splitlines() if l.strip() and not l.startswith("#")
-            and not (st["yt"] and "youtube.com" in l.split("\t")[0])
+            and not (st["yt"] and ("youtube.com" in l.split("\t")[0] or "google.com" in l.split("\t")[0]))
             and not (st["ig"] and "instagram.com" in l.split("\t")[0])]
     new = [l for l in body.splitlines() if l.strip() and not l.startswith("# Netscape")]
     body = "# Netscape HTTP Cookie File\n" + "\n".join(keep + new) + "\n"
+    new_yt = st["yt"]
     st["yt"] = st["yt"] or "youtube.com" in "".join(keep)
     st["ig"] = st["ig"] or "instagram.com" in "".join(keep)
     if not core.kv_set("cookies", body):
         return tg("sendMessage", chat_id=chat, text="Не смог сохранить cookies, база недоступна. Попробуй позже.")
+    if new_yt:
+        core.kv_set("yt_born", str(__import__("time").time()))   # to report how long these cookies lived
+        core.kv_set("yt_rotate", "{}")                            # refresh right away on the health check
     tg("sendMessage", chat_id=chat, text=(f"🍪 Принял cookies: YouTube — {'да' if st['yt'] else 'нет'}, "
-                                          f"Instagram — {'да' if st['ig'] else 'нет'}. Файл из чата удалил.\n"
+                                          f"Instagram — {'да' if st['ig'] else 'нет'}"
+                                          + (f", автопродление — {'да' if st['g'] else 'нет (нужен Export All Cookies)'}"
+                                             if st["yt"] else "") + ". Файл из чата удалил.\n"
                                           "Проверяю…"))
     core.kick_worker({"mode": "health", "notify_ok": True})
 

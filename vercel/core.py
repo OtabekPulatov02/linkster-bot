@@ -435,7 +435,7 @@ def kv_set(k, v):
         return False
 
 
-COOKIE_DOMAINS = ("youtube.com", "instagram.com")
+COOKIE_DOMAINS = ("youtube.com", "google.com", "instagram.com")   # google.com: needed to refresh the YouTube login
 
 
 def filter_cookies(text):
@@ -455,7 +455,8 @@ def filter_cookies(text):
     names = {(l.split("\t")[0].replace("#HttpOnly_", "").lstrip("."), l.split("\t")[5]) for l in out}
     stats = {"n": len(out),
              "yt": any(d.endswith("youtube.com") and n in ("SID", "__Secure-3PSID", "LOGIN_INFO") for d, n in names),
-             "ig": any(d.endswith("instagram.com") and n == "sessionid" for d, n in names)}
+             "ig": any(d.endswith("instagram.com") and n == "sessionid" for d, n in names),
+             "g": any(d == "google.com" and n == "__Secure-1PSID" for d, n in names)}
     return "# Netscape HTTP Cookie File\n" + "\n".join(out) + "\n", stats
 
 
@@ -517,12 +518,26 @@ def alert_admin(key, text, every=6 * 3600):
     tg("sendMessage", chat_id=aid, text=text, parse_mode="HTML", disable_web_page_preview=True)
 
 
-COOKIES_DEAD = ("🔐 <b>YouTube снова требует вход — cookies устарели.</b>\n\n"
-                "1. Chrome → новое окно инкогнито, войти в запасной Google-аккаунт.\n"
+COOKIES_DEAD = ("🔐 <b>YouTube снова требует вход — cookies устарели.</b>{age}\n\n"
+                "Лучше всего через <b>Firefox</b> (cookies из Chrome живут меньше):\n"
+                "1. Firefox → новое приватное окно, войти в запасной Google-аккаунт.\n"
                 "2. Открыть youtube.com/robots.txt.\n"
-                "3. «Get cookies.txt LOCALLY» → Export.\n"
-                "4. Закрыть окно инкогнито и прислать файл <code>cookies.txt</code> сюда, в этот чат.\n\n"
+                "3. Расширение «cookies.txt» / «Get cookies.txt LOCALLY» → <b>Export All Cookies</b> "
+                "(нужны и youtube.com, и google.com — по ним бот сам продлевает вход).\n"
+                "4. Закрыть приватное окно и больше не заходить в этот аккаунт в браузере.\n"
+                "5. Прислать файл сюда, в этот чат.\n\n"
                 "Я подхвачу его сам и проверю.")
+
+
+def cookies_dead_text():
+    born = (kv_get("yt_born") or {}).get("v")
+    try:
+        age = f"\nПрожили {(time.time() - float(born)) / 86400:.1f} дн." if born else ""
+    except (TypeError, ValueError):
+        age = ""
+    return COOKIES_DEAD.format(age=age)
+
+
 TEST_VIDEO = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
 
 
@@ -553,10 +568,16 @@ def instagram_check():
 
 def run_health(notify_ok=False):
     """Daily (cron) and after a cookie upload: tell the owner when YouTube or Instagram need new cookies."""
+    rot = rotate_cookies(min_age=3 * 3600)
     ok, detail = youtube_check()
+    if ok:
+        kv_set("yt_last_ok", str(time.time()))
     igs, igd = instagram_check()
     if notify_ok and admin_id():
         lines = ["✅ YouTube: работает." if ok else f"⚠️ YouTube: не пускает ({detail[:150]})",
+                 "🔄 Автопродление входа: " + ("включено (есть google.com cookies)." if "google.com" in
+                                              ((kv_get("cookies") or {}).get("v") or "") else
+                                              "нет google.com cookies — выгрузи через Export All Cookies."),
                  {"ok": "✅ Instagram: вход есть, истории доступны.",
                   "none": "ℹ️ Instagram: cookies нет — истории не скачиваются.",
                   "busy": "🟡 Instagram: вход есть, но Instagram сейчас ограничивает запросы с сервера (429). Истории "
@@ -565,9 +586,129 @@ def run_health(notify_ok=False):
         tg("sendMessage", chat_id=admin_id(), text="\n".join(lines))
         return
     if not ok and detail.startswith("login"):
-        alert_admin("yt_login", COOKIES_DEAD)
+        alert_admin("yt_login", cookies_dead_text())
     if igs == "dead":
         alert_admin("ig_session", IG_COOKIES_NEEDED, every=24 * 3600)
+
+
+# ---------- keeping the YouTube login alive ----------
+# yt-dlp never refreshes the short-lived __Secure-*PSIDTS cookies, so a copied session dies within days.
+# Browsers refresh them by POSTing to accounts.google.com/RotateCookies; we do the same (as the Gemini-API
+# project does) and copy the fresh values onto the youtube.com entries. Experimental: kv 'yt_rotate' logs results.
+ROTATING = ("__Secure-1PSIDTS", "__Secure-3PSIDTS", "SIDCC", "__Secure-1PSIDCC", "__Secure-3PSIDCC")
+AUTH = ("SID", "__Secure-1PSID", "__Secure-3PSID", "LOGIN_INFO")
+
+
+def _lines(body):
+    return [l for l in (body or "").splitlines() if l.strip() and l.count("\t") == 6
+            and (not l.startswith("#") or l.startswith("#HttpOnly_"))]
+
+
+def _dom(l):
+    return l.split("\t")[0].replace("#HttpOnly_", "").lstrip(".")
+
+
+def _jar(body, domain):
+    """{name: value} for one cookie domain (and its subdomains)."""
+    out = {}
+    for l in _lines(body):
+        d = _dom(l)
+        if d == domain or d.endswith("." + domain):
+            f = l.split("\t")
+            out[f[5]] = f[6]
+    return out
+
+
+def _apply(body, fresh):
+    """Replace values of rotating cookies everywhere (google.com and youtube.com copies), keep the rest."""
+    out, n = [], 0
+    for l in (body or "").splitlines():
+        f = l.split("\t")
+        if len(f) == 7 and f[5] in fresh and fresh[f[5]] != f[6] and _dom(l).split(".")[-2] in ("google", "youtube"):
+            f[6] = fresh[f[5]]
+            f[4] = str(int(time.time()) + 400 * 86400) if f[4] not in ("0", "") else f[4]
+            l, n = "\t".join(f), n + 1
+        out.append(l)
+    return "\n".join(out) + "\n", n
+
+
+def _http():
+    try:
+        from curl_cffi import requests as cr    # browser TLS fingerprint, as the Gemini-API project does
+        return cr.Session(impersonate="chrome"), "curl_cffi"
+    except Exception:
+        return requests.Session(), "requests"
+
+
+def rotate_cookies(force=False, min_age=6 * 3600):
+    """Refresh the Google session (__Secure-1PSIDTS). Returns a short status string; never raises."""
+    try:
+        last = kv_get("yt_rotate") or {}
+        try:
+            prev = json.loads(last.get("v") or "{}")
+        except ValueError:
+            prev = {}
+        if not force and time.time() - prev.get("ts", 0) < min_age:
+            return "skip: rotated recently"
+        body = (kv_get("cookies") or {}).get("v") or ""
+        g = _jar(body, "google.com")
+        if not (g.get("__Secure-1PSID") and g.get("__Secure-1PSIDTS")):
+            return "skip: no google.com session in stored cookies"
+        s, lib = _http()
+        fresh, codes = {}, []
+        for url, jar, origin in (("https://accounts.google.com/RotateCookies", g, "https://accounts.google.com"),
+                                 ("https://accounts.youtube.com/RotateCookies", _jar(body, "youtube.com"),
+                                  "https://www.youtube.com")):
+            if not jar:
+                continue
+            try:
+                r = s.post(url, data='[000,"-0000000000000000000"]', timeout=15,
+                           headers={"Content-Type": "application/json", "Origin": origin},
+                           cookies={k: v for k, v in jar.items()})
+                codes.append(f"{url.split('/')[2]}:{r.status_code}")
+                for c in r.cookies.jar if hasattr(r.cookies, "jar") else r.cookies:
+                    if c.name in ROTATING and c.value:
+                        fresh[c.name] = c.value
+                if url.startswith("https://accounts.google") and r.status_code == 401:
+                    break
+            except Exception as e:
+                codes.append(f"{url.split('/')[2]}:{repr(e)[:80]}")
+        n = 0
+        if fresh:
+            cur = (kv_get("cookies") or {}).get("v") or body
+            new, n = _apply(cur, fresh)
+            if n:
+                kv_set("cookies", new)
+                _COOKIES["t"] = 0
+        st = {"ts": time.time(), "lib": lib, "codes": codes, "fresh": sorted(fresh), "updated": n}
+        kv_set("yt_rotate", json.dumps(st))
+        trace(f"[rotate] {st}")
+        return f"{' '.join(codes)} fresh={','.join(sorted(fresh)) or '-'} updated={n}"
+    except Exception as e:
+        trace(f"[rotate] error {repr(e)[:200]}")
+        return f"error: {repr(e)[:150]}"
+
+
+def persist_cookies():
+    """yt-dlp writes cookies it got back (Set-Cookie) into its cookie file when it closes. Save the YouTube /
+    Google part back to Supabase, but only while the login cookies are still there and something changed."""
+    try:
+        p = TMP / "cookies.txt"
+        if not p.exists():
+            return
+        got = p.read_text(errors="ignore")
+        yt = _jar(got, "youtube.com")
+        if not all(yt.get(k) for k in ("SID", "__Secure-1PSID")):
+            return
+        stored = (kv_get("cookies") or {}).get("v") or ""
+        fresh = {k: v for k, v in {**_jar(got, "google.com"), **yt}.items() if k in ROTATING}
+        new, n = _apply(stored, fresh)
+        if n:
+            kv_set("cookies", new)
+            _COOKIES["t"] = 0
+            trace(f"[cookies] saved {n} refreshed value(s) from yt-dlp")
+    except Exception as e:
+        trace(f"[cookies] persist failed {repr(e)[:200]}")
 
 
 CLIENT_LADDER = [None, ["tv"], ["web_safari"], ["mweb"], ["android_vr"], ["ios"], ["web_embedded"]]
@@ -684,19 +825,23 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         REPLY["message_id"] = reply_to
     tx = T[lang]
     kind = clean_url(url)[1]
+    if kind == "yt":
+        rotate_cookies()   # at most every 6 h; keeps the YouTube login fresh between cron runs
 
     def status(key, **kw):
         kw = {"svc": "Instagram" if kind == "ig" else "YouTube", **kw}
         tg("editMessageText", chat_id=chat_id, message_id=msg_id, text=tx[key].format(**kw))
 
     def ok_log(nbytes, detail=None):
+        if kind == "yt":
+            persist_cookies()
         log("job_ok", chat_id, lang=lang, platform=kind, fmt=fmt, source=source,
             ms=int((time.time() - t0) * 1000), bytes=nbytes, detail=detail)
 
     def fail_log(err, detail=None):
         trace(f"[job] fail err={err} url={url} detail={(detail or '')[:600]}")
         if err == "login" and kind == "yt":
-            alert_admin("yt_login", COOKIES_DEAD)
+            alert_admin("yt_login", cookies_dead_text())
         if err == "story_login":
             alert_admin("ig_session", IG_COOKIES_NEEDED, every=24 * 3600)
         log("job_fail", chat_id, lang=lang, platform=kind, fmt=fmt, source=source,
@@ -891,6 +1036,8 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
     cap = "📥 @" + BOT_USERNAME if group else ""   # in groups the bot speaks as itself: sign it
 
     def ok(nbytes, detail):
+        if kind == "yt":
+            persist_cookies()
         log("job_ok", owner_id, lang=lang, platform=kind, fmt="mp4", source=source, bytes=nbytes,
             ms=int((time.time() - t0) * 1000), detail=f"business {url}: {detail}"[:600])
 
@@ -962,7 +1109,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
             key = "fail"
         tell_owner(key, getattr(e, "detail", None) or repr(e))
         if key == "login" and kind == "yt":
-            alert_admin("yt_login", COOKIES_DEAD)
+            alert_admin("yt_login", cookies_dead_text())
         if key == "story_login":
             alert_admin("ig_session", IG_COOKIES_NEEDED, every=24 * 3600)
     finally:

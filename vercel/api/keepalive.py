@@ -8,6 +8,13 @@ import requests
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if "rotate=1" in (self.path or ""):
+            # public, harmless and throttled (once per 3 h via kv): refresh the YouTube login cookies.
+            # Called every few hours by a GitHub Actions schedule, because Vercel Hobby crons run once a day.
+            import core
+            b = json.dumps({"rotate": core.rotate_cookies(min_age=3 * 3600)}).encode()
+            self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
+            self.wfile.write(b); return
         sec = os.environ.get("CRON_SECRET")
         if sec and self.headers.get("Authorization") != f"Bearer {sec}":
             self.send_response(403); self.end_headers(); return

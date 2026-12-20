@@ -1,0 +1,10 @@
+name: Refresh YouTube login
+on:
+  schedule:
+    - cron: "23 */4 * * *"
+  workflow_dispatch:
+jobs:
+  rotate:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --max-time 30 "https://linkster-bot.vercel.app/api/keepalive?rotate=1" || true
