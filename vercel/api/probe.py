@@ -26,8 +26,21 @@ class handler(BaseHTTPRequestHandler):
         q = parse_qs(urlparse(self.path).query)
         if not is_admin(q.get("key", [""])[0]):
             self.send_response(403); self.end_headers(); return
+        if q.get("nocookies", ["0"])[0] == "1":
+            core.cookies_file = lambda: None          # diagnose: is a dead login making things worse?
+        if q.get("noproxy", ["0"])[0] == "1":
+            core.proxy = lambda: None
         url, kind = core.clean_url(q.get("u", [""])[0])
         out = {"url": url, "kind": kind}
+        if q.get("ip", ["0"])[0] == "1":
+            px = core.proxy()
+            for name, p in (("server", None), ("proxy", px)):
+                try:
+                    r = requests.get("https://ipinfo.io/json", timeout=15, proxies={"https": p, "http": p} if p else None)
+                    j = r.json()
+                    out[f"ip_{name}"] = {k: j.get(k) for k in ("ip", "country", "org")}
+                except Exception as e:
+                    out[f"ip_{name}"] = repr(e)[:150]
         if kind == "ig":
             try:
                 core.tools()
