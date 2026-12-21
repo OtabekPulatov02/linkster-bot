@@ -6,7 +6,7 @@
     "api/worker.py": {
       "maxDuration": 300,
       "memory": 2048,
-      "includeFiles": "{bin/**,core.py,ig.py,promo.json}"
+      "includeFiles": "{bin/**,core.py,ig.py,promo.json,channel.json}"
     },
     "api/webhook.py": {
       "maxDuration": 30,

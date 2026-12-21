@@ -1333,3 +1333,37 @@ def run_promo(date=None, only=None, force=False):
                text=f"📣 Промо «{entry['topic']}» ({date}) отправлено: {sent} · пропущено (заблокировали бота): "
                     f"{skipped} · ошибок: {failed}")
     return f"sent {sent}, skipped {skipped}, failed {failed}"
+
+
+# ---------- channel content plan ----------
+# channel.json: dated posts for the public channel (the bot is its admin). Same daily cron as the promos.
+CHANNEL = os.environ.get("CHANNEL_ID") or "@linkster_channel"
+BOT_BTN = {"inline_keyboard": [[{"text": "📥 Открыть бота", "url": f"https://t.me/{BOT_USERNAME}"}]]}
+
+
+def run_channel(date=None, force=False):
+    from datetime import datetime, timedelta, timezone
+    if not force and (kv_get("channel_enabled") or {}).get("v") != "1":
+        return "disabled"
+    date = date or (datetime.now(timezone.utc) + timedelta(hours=5)).strftime("%Y-%m-%d")
+    post = next((p for p in json.loads((HERE / "channel.json").read_text()) if p["date"] == date), None)
+    if not post:
+        return f"nothing for {date}"
+    if (kv_get(f"chan_sent:{date}") or {}).get("v"):
+        return "already posted"
+    kv_set(f"chan_sent:{date}", str(time.time()))
+    base = f"https://{os.environ.get('VERCEL_PROJECT_PRODUCTION_URL') or 'linkster-bot.vercel.app'}"
+    if post["kind"] == "video":
+        r = tg("sendVideo", chat_id=CHANNEL, video=f"{base}/{post['video']}", caption=post["ru"], parse_mode="HTML",
+               supports_streaming=True, reply_markup=BOT_BTN)
+    elif post["kind"] == "poll":
+        r = tg("sendPoll", chat_id=CHANNEL, question=post["question"], options=[{"text": o} for o in post["options"]],
+               is_anonymous=True)
+    else:
+        r = tg("sendMessage", chat_id=CHANNEL, text=post["ru"], parse_mode="HTML", disable_web_page_preview=True,
+               reply_markup=BOT_BTN)
+    ok = bool(r.get("ok"))
+    log("channel", admin_id(), detail=f"{date} {post['kind']}: {'ok' if ok else str(r.get('description'))[:150]}")
+    if not ok and admin_id():
+        tg("sendMessage", chat_id=admin_id(), text=f"⚠️ Пост в канал ({date}) не ушёл: {str(r.get('description'))[:200]}")
+    return "ok" if ok else f"failed: {r.get('description')}"
