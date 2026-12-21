@@ -199,6 +199,17 @@ def handle(u):
                 tg("editMessageReplyMarkup", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
                    reply_markup={"inline_keyboard": []})
             return
+        if data.startswith("rq:") and msg:
+            it = core.retry_take(data[3:])
+            if not it:
+                return tg("answerCallbackQuery", callback_query_id=cq["id"], text=T[lang]["expired"], show_alert=True)
+            tg("answerCallbackQuery", callback_query_id=cq["id"])
+            tg("editMessageText", chat_id=msg["chat"]["id"], message_id=msg["message_id"], text=T[lang]["queue"])
+            core.log("link", msg["chat"]["id"], lang=lang, platform=clean_url(it["url"])[1], fmt=it["fmt"],
+                     source="bot", detail="retry", **core.who(cq.get("from")))
+            core.kick_worker({"chat_id": msg["chat"]["id"], "msg_id": msg["message_id"], "url": it["url"],
+                              "fmt": it["fmt"], "lang": it.get("lang", lang)})
+            return
         if not data.startswith("d:") or not msg:
             return tg("answerCallbackQuery", callback_query_id=cq["id"])
         fmt = "mp3" if data == "d:mp3" else "mp4"

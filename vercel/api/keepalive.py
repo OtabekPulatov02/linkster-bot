@@ -12,7 +12,12 @@ class handler(BaseHTTPRequestHandler):
             # public, harmless and throttled (once per 3 h via kv): refresh the YouTube login cookies.
             # Called every few hours by a GitHub Actions schedule, because Vercel Hobby crons run once a day.
             import core
-            b = json.dumps({"rotate": core.rotate_cookies(min_age=3 * 3600)}).encode()
+            out = {"rotate": core.rotate_cookies(min_age=3 * 3600)}
+            try:
+                out["retries"] = core.process_retries()     # "try again" reminders ride the same 4-hourly schedule
+            except Exception as e:
+                out["retries"] = repr(e)[:150]
+            b = json.dumps(out).encode()
             self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
             self.wfile.write(b); return
         sec = os.environ.get("CRON_SECRET")

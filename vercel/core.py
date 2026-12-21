@@ -69,6 +69,9 @@ T = {
         "rate_hi": "Спасибо! ❤️ Если не сложно — поделись ботом с другом, это очень помогает.",
         "rate_lo": "Спасибо за честность. Напиши одним сообщением, что улучшить — я прочитаю лично.",
         "fb_thanks": "Спасибо, передал разработчику 🙏",
+        "retry_msg": ("🔁 Недавно у тебя не получилось скачать видео:\n{url}\n\n"
+                      "Сейчас должно сработать — нажми, и я попробую ещё раз."),
+        "retry_btn": "🔄 Скачать ещё раз",
         "no_audio": "🔇 В этом видео нет звуковой дорожки — MP3 сделать не из чего. Выбери MP4.",
         "ig_profile": "👤 Это ссылка на профиль, а не на пост. Открой нужный пост или Reels, нажми «Поделиться» → «Копировать ссылку» и пришли её.",
         "biz_on": ("✅ <b>Автозагрузка Instagram и YouTube включена.</b>\n\nКогда в личке пришлют или ты сам отправишь ссылку на Instagram (Reels, пост, фото, историю) или YouTube, "
@@ -140,6 +143,9 @@ T = {
         "rate_hi": "Rahmat! ❤️ Qiyin bo'lmasa — botni do'stingizga ulashing, bu juda yordam beradi.",
         "rate_lo": "Samimiyligingiz uchun rahmat. Nimani yaxshilash kerakligini bitta xabarda yozing — o'zim o'qiyman.",
         "fb_thanks": "Rahmat, dasturchiga yetkazdim 🙏",
+        "retry_msg": ("🔁 Yaqinda bu videoni yuklab bo'lmagan edi:\n{url}\n\n"
+                      "Hozir chiqishi kerak — bosing, yana urinib ko'raman."),
+        "retry_btn": "🔄 Qayta yuklab olish",
         "no_audio": "🔇 Bu videoda ovoz yo'q — MP3 qilib bo'lmaydi. MP4 ni tanlang.",
         "ig_profile": "👤 Bu post emas, profil havolasi. Kerakli post yoki Reels'ni oching, «Ulashish» → «Havolani nusxalash» ni bosing va yuboring.",
         "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga yoki siz Instagram (Reels, post, rasm, hikoya) yoki YouTube havolasini yuborsangiz, "
@@ -1034,6 +1040,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             persist_cookies()
         log("job_ok", chat_id, lang=lang, platform=kind, fmt=fmt, source=source,
             ms=int((time.time() - t0) * 1000), bytes=nbytes, detail=detail)
+        if source == "bot":
+            retry_drop(chat_id, url)
 
     def fail_log(err, detail=None):
         proxy_watch(detail)
@@ -1044,6 +1052,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             alert_admin("ig_session", IG_COOKIES_NEEDED, every=24 * 3600)
         log("job_fail", chat_id, lang=lang, platform=kind, fmt=fmt, source=source,
             ms=int((time.time() - t0) * 1000), err=err, detail=detail)
+        if source == "bot" and err in RETRYABLE:
+            retry_enqueue(chat_id, url, fmt, lang, err)
 
     def done():
         """The status message becomes a short 'done' note with a share button (growth loop),
@@ -1565,3 +1575,78 @@ def weekly_report():
                      f"📢 Реклама «{ad['id']}»: показов пока нет")
     tg("sendMessage", chat_id=admin_id(), text="\n".join(lines), parse_mode="HTML")
     return "sent"
+
+
+# ---------- "try again" reminders ----------
+# A download that failed for a temporary reason (bot wall, block, timeout) is queued; 2+ hours later the
+# person gets one message with a button that runs it again. At most one reminder per person per day,
+# none if they already got the video, none for permanent errors (private post, too long, ...).
+RETRYABLE = {"login", "blocked", "fail", "timeout", "tg_timeout"}
+RETRY_AFTER, RETRY_STALE = 2 * 3600, 24 * 3600
+
+
+def _queue():
+    try:
+        return json.loads((kv_get("retry_queue") or {}).get("v") or "[]")
+    except ValueError:
+        return []
+
+
+def retry_enqueue(uid, url, fmt, lang, err):
+    q = [i for i in _queue() if not (i["uid"] == uid and i["url"] == url)]
+    import secrets
+    q.append({"id": secrets.token_hex(4), "uid": uid, "url": url, "fmt": fmt, "lang": lang, "err": err,
+              "ts": time.time()})
+    kv_set("retry_queue", json.dumps(q[-200:]))
+
+
+def retry_drop(uid, url):
+    q = _queue()
+    keep = [i for i in q if not (i["uid"] == uid and i["url"] == url)]
+    if len(keep) != len(q):
+        kv_set("retry_queue", json.dumps(keep))
+
+
+def process_retries():
+    """Run from the 4-hourly schedule. Returns a short summary."""
+    now, q = time.time(), _queue()
+    if not q:
+        return "empty"
+    keep, sent = [], 0
+    try:
+        pending = json.loads((kv_get("retry_sent") or {}).get("v") or "{}")
+    except ValueError:
+        pending = {}
+    pending = {k: v for k, v in pending.items() if now - v.get("ts", 0) < 2 * 86400}
+    for i in q:
+        age = now - i["ts"]
+        if age > RETRY_STALE:
+            continue                                   # too old: let it go
+        if age < RETRY_AFTER:
+            keep.append(i); continue
+        last = float((kv_get(f"retry_last:{i['uid']}") or {}).get("v") or 0)
+        if now - last < 86400:
+            continue                                   # already reminded today: drop, don't pile up
+        tx = T.get(i["lang"], T["ru"])
+        r = tg("sendMessage", chat_id=i["uid"], text=tx["retry_msg"].format(url=i["url"]),
+               disable_web_page_preview=True,
+               reply_markup={"inline_keyboard": [[{"text": tx["retry_btn"], "callback_data": f"rq:{i['id']}"}]]})
+        if r.get("ok"):
+            sent += 1
+            kv_set(f"retry_last:{i['uid']}", str(now))
+            pending[i["id"]] = {**i, "ts": now}
+            log("retry_ping", i["uid"], lang=i["lang"], detail=i["err"])
+    kv_set("retry_queue", json.dumps(keep))
+    kv_set("retry_sent", json.dumps(pending))
+    return f"sent {sent}, waiting {len(keep)}"
+
+
+def retry_take(rid):
+    try:
+        pending = json.loads((kv_get("retry_sent") or {}).get("v") or "{}")
+    except ValueError:
+        return None
+    it = pending.pop(rid, None)
+    if it:
+        kv_set("retry_sent", json.dumps(pending))
+    return it
