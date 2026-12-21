@@ -807,6 +807,12 @@ CLIENT_LADDER = [None, ["web_embedded"], ["tv"], ["web_safari"], ["mweb"], ["and
 _PROXY = {"sid": None}
 
 
+def new_job_state():
+    """Per job: fresh sticky IP, stored login on, no remembered client."""
+    _YT.update({"nocookies": False}); _YT.pop("client", None)
+    new_proxy_session()
+
+
 def new_proxy_session():
     """One sticky residential IP per job: the same IP fetches the page and downloads the media
     (YouTube media links are bound to the IP that asked for them; Instagram dislikes sessions hopping IPs)."""
@@ -868,7 +874,7 @@ def ydl_opts(outdir: Path, client=None, extra=None):
         o["extractor_args"] = {"youtube": {"player_client": client}}
     if proxy():
         o["proxy"] = proxy()
-    ck = cookies_file()
+    ck = None if _YT["nocookies"] else cookies_file()
     if ck:
         o["cookiefile"] = ck
     o.update(extra or {})
@@ -885,15 +891,43 @@ def trace(*a):
     print(*(redact(str(x)) for x in a), file=sys.stderr, flush=True)
 
 
+_YT = {"nocookies": False}
+
+
 def with_ladder(fn, kind, t0, notify):
-    """Run fn(client) across client variants; first success wins. Returns (result, last_error_key)."""
-    ladder = CLIENT_LADDER if kind == "yt" else [None]
+    """Run fn(client) across client variants; first success wins.
+    YouTube through the residential proxy: its IPs differ in reputation, so a bot wall ("Sign in to confirm")
+    on one IP is retried on fresh IPs, once without the stored login (a stale login can trigger the wall)."""
+    if kind != "yt" or not proxy():
+        return _ladder(fn, kind, t0, notify, CLIENT_LADDER if kind == "yt" else [None])
+    # a later step of the same job (download after probe) starts with what already worked: same IP, same login
+    # setting and that client first
+    won = _YT.get("client", "unset")
+    first = CLIENT_LADDER[:4] if won == "unset" else [won] + [c for c in CLIENT_LADDER[:4] if c != won]
+    rounds = [(_YT["nocookies"], first), (True, [None, ["web_embedded"], ["tv"]]), (False, [None, ["web_embedded"]])]
+    errs = []
+    for n, (nock, ladder) in enumerate(rounds):
+        if n:
+            new_proxy_session()
+            trace(f"[ladder] bot wall: new proxy IP, cookies={'off' if nock else 'on'}")
+        _YT["nocookies"] = nock
+        try:
+            res, _YT["client"] = _ladder(fn, kind, t0, notify if n == 0 else (lambda *_: None), ladder, keep=True)
+            return res
+        except JobError as e:
+            errs.append(e.detail or e.key)
+            if e.key != "login" or time.time() - t0 > DEADLINE - 60:
+                raise JobError(e.key, detail=" || ".join(x for x in errs if x))
+    raise JobError("login", detail=" || ".join(x for x in errs if x))
+
+
+def _ladder(fn, kind, t0, notify, ladder, keep=False):
     last, errs = None, []
     for i, c in enumerate(ladder):
         if time.time() - t0 > DEADLINE - 40:
             raise JobError("timeout", detail=" | ".join(errs) or None)
         try:
-            return fn(c)
+            return (fn(c), c) if keep else fn(c)
         except JobError:
             raise
         except Exception as e:
@@ -965,7 +999,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
     t0 = time.time()
     REPLY.clear()
     BIZ.clear()
-    new_proxy_session()
+    new_job_state()
     if reply_to:
         REPLY["message_id"] = reply_to
     tx = T[lang]
@@ -1187,7 +1221,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
     kind = clean_url(url)[1]
     svc = "Instagram" if kind == "ig" else "YouTube"
     REPLY.clear(); REPLY["message_id"] = reply_to
-    new_proxy_session()
+    new_job_state()
     BIZ.clear()
     if bc_id:
         BIZ["business_connection_id"] = bc_id
