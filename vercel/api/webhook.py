@@ -215,6 +215,12 @@ def handle(u):
         return
     if m["from"]["id"] == core.admin_id() and text.startswith(("/ad_set", "/ad_off", "/ad_stats")):
         return handle_ad_admin(chat, text)
+    if text.startswith("/sources") and m["from"]["id"] == core.admin_id():
+        src = core._rpc("linkster_start_sources", p_days=30) or {}
+        tg("sendMessage", chat_id=chat, text=("📣 Новые /start по меткам за 30 дней:\n" + "\n".join(
+            f"• {k[3:]}: {v}" for k, v in src.items())) if src else
+            "Меток пока нет. Ссылка для посева: https://t.me/linkster_bot?start=ad_<канал>, например ad_shohona")
+        return
     if text.startswith("/channel_check") and m["from"]["id"] == core.admin_id():
         me = (tg("getMe").get("result") or {}).get("id")
         r = tg("getChatMember", chat_id=core.CHANNEL, user_id=me)

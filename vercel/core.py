@@ -1458,6 +1458,9 @@ def weekly_report():
              f"🔥 Активных: {st.get('active7', 0)} за 7 дн · {st.get('active30', 0)} за 30 дн",
              f"📥 Скачиваний: {ok} (успешно {rate})",
              f"🤝 По реф-ссылкам: {st.get('refs7', 0)} · в группах активны: {st.get('groups7', 0)}"]
+    src = _rpc("linkster_start_sources", p_days=7) or {}
+    if src:
+        lines.append("📣 Посевы (новые /start по меткам): " + ", ".join(f"{k[3:]} — {v}" for k, v in src.items()))
     if ad and ad.get("on"):
         v, c = st.get("ad_views7", 0), st.get("ad_clicks7", 0)
         lines.append(f"📢 Реклама «{ad['id']}»: {v} показов, {c} кликов (CTR {100 * c / v:.1f}%)" if v else
