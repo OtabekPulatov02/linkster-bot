@@ -91,9 +91,8 @@ def handle_inline(q):
             ck = core.cookies_file()
             if ck:
                 params["cookiefile"] = ck
-            if os.environ.get("PROXY_URL"):
-                params["proxy"] = os.environ["PROXY_URL"]
-            res = ig.fetch_story(url, ck) if ig.story_target(url) else ig.fetch(url, ck, params)
+            px = core.proxy()
+            res = ig.fetch_story(url, ck, px) if ig.story_target(url) else ig.fetch(url, ck, params, px)
             for n, it in enumerate(res["items"][:10]):
                 base = {"id": f"{n}", "caption": "📥 @linkster_bot", "title": tx["inline_title"]}
                 if it["type"] == "video":

@@ -35,9 +35,11 @@ def shortcode(url):
     return m.group(1) if m else None
 
 
-def _session(cookie_path=None):
+def _session(cookie_path=None, proxy=None):
     s = requests.Session()
     s.headers.update({"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9"})
+    if proxy:
+        s.proxies.update({"http": proxy, "https": proxy})
     if cookie_path:
         try:
             jar = MozillaCookieJar(cookie_path)
@@ -172,45 +174,62 @@ def _ytdlp(url, ydl_params):
     return _items_from_product(got["p"])
 
 
-def fetch(url, cookie_path=None, ydl_params=None):
+def fetch(url, cookie_path=None, ydl_params=None, proxy=None):
+    """Cheapest first: anonymous from the server's own IP (free), then anonymous through the paid residential
+    proxy (Instagram rate-limits and checkpoints datacenter IPs), then with the Instagram session (through the
+    proxy when there is one: a session used from datacenter IPs gets a checkpoint page)."""
     sc = shortcode(url)
     if not sc:
         raise IGError("unsupported", "not a post/reel link")
+    proxy = proxy or (ydl_params or {}).get("proxy")
     errs = []
-    if ydl_params is not None:
-        # Anonymous first: with the Instagram session attached, Instagram often answers datacenter IPs
-        # with a checkpoint page (HTML instead of JSON) and the whole request fails. The session is only
-        # a fallback for posts that really need a login (private / age-restricted).
-        variants = [("anon", {k: v for k, v in ydl_params.items() if k != "cookiefile"})]
-        if ydl_params.get("cookiefile"):
-            variants.append(("cookies", ydl_params))
-        for tag, params in variants:
-            try:
-                res = _ytdlp(url, params)
-                if res["items"]:
-                    res["shortcode"] = sc
-                    return res
-            except IGError as e:
-                errs.append(f"yt-dlp {tag}: {e.detail}")
-            except Exception as e:
-                errs.append(f"yt-dlp {tag}: {repr(e)[:200]}")
-    sessions = [_session()]
-    if cookie_path:
-        s2 = _session(cookie_path)
-        if _logged_in(s2):
-            sessions.append(s2)
-    for s in sessions:
+
+    def done(res):
+        res["shortcode"] = sc
+        return res
+
+    def ytdlp(tag, params):
+        try:
+            res = _ytdlp(url, params)
+            return res if res["items"] else None
+        except IGError as e:
+            errs.append(f"yt-dlp {tag}: {e.detail}")
+        except Exception as e:
+            errs.append(f"yt-dlp {tag}: {repr(e)[:200]}")
+
+    def web(tag, s):
         for fn in (_graphql, _embed):
             try:
                 res = fn(s, sc)
                 if res["items"]:
-                    res["shortcode"] = sc
                     return res
             except IGError as e:
-                errs.append(f"{fn.__name__}{'+cookies' if _logged_in(s) else ''}: {e.detail}")
+                errs.append(f"{fn.__name__} {tag}: {e.detail}")
             except Exception as e:
-                errs.append(f"{fn.__name__}: {repr(e)[:150]}")
-    key = "login" if any("login" in e or "http 4" in e for e in errs) else "private"
+                errs.append(f"{fn.__name__} {tag}: {repr(e)[:150]}")
+
+    base = {k: v for k, v in (ydl_params or {}).items() if k not in ("cookiefile", "proxy")}
+    steps = []
+    if ydl_params is not None:
+        steps.append(lambda: ytdlp("anon", base))
+    steps.append(lambda: web("anon", _session()))
+    if proxy:
+        if ydl_params is not None:
+            steps.append(lambda: ytdlp("anon+proxy", {**base, "proxy": proxy}))
+        steps.append(lambda: web("anon+proxy", _session(proxy=proxy)))
+    if cookie_path:
+        s2 = _session(cookie_path, proxy)
+        if _logged_in(s2):
+            if ydl_params is not None:
+                steps.append(lambda: ytdlp("cookies" + ("+proxy" if proxy else ""),
+                                           {**base, "cookiefile": ydl_params.get("cookiefile") or cookie_path,
+                                            **({"proxy": proxy} if proxy else {})}))
+            steps.append(lambda: web("cookies" + ("+proxy" if proxy else ""), s2))
+    for step in steps:
+        res = step()
+        if res:
+            return done(res)
+    key = "login" if any("login" in e or "http 4" in e or "rate-limit" in e for e in errs) else "private"
     raise IGError(key, " | ".join(errs))
 
 
@@ -261,13 +280,13 @@ def _api(s, path, params=None, mobile=False):
     return r.json()
 
 
-def fetch_story(url, cookie_path=None):
+def fetch_story(url, cookie_path=None, proxy=None):
     """Stories and highlights of public accounts. Instagram serves them only to a logged-in session,
     so this needs an instagram.com sessionid in the cookies."""
     t = story_target(url)
     if not t:
         raise IGError("unsupported", "not a story link")
-    s = _session(cookie_path)
+    s = _session(cookie_path, proxy)
     if not _logged_in(s):
         raise IGError("story_login", "no instagram session in cookies")
     kind, ref, sid = t
@@ -332,15 +351,25 @@ def fetch_story(url, cookie_path=None):
     return {"items": items, "caption": "", "owner": owner, "story": True}
 
 
-def download(item, path, max_bytes):
-    """Stream one media file to path; returns size. Raises IGError('too_big')."""
-    with requests.get(item["url"], stream=True, timeout=30, headers={"User-Agent": UA, "Referer": "https://www.instagram.com/"}) as r:
-        r.raise_for_status()
-        n = 0
-        with open(path, "wb") as f:
-            for chunk in r.iter_content(1 << 16):
-                n += len(chunk)
-                if n > max_bytes:
-                    raise IGError("too_big", f"{n} bytes")
-                f.write(chunk)
-    return n
+def download(item, path, max_bytes, proxy=None):
+    """Stream one media file to path; returns size. Raises IGError('too_big').
+    The CDN is tried directly (free); the residential proxy only if the CDN refuses the server."""
+    last = None
+    for px in ([None, proxy] if proxy else [None]):
+        try:
+            with requests.get(item["url"], stream=True, timeout=30, proxies={"http": px, "https": px} if px else None,
+                              headers={"User-Agent": UA, "Referer": "https://www.instagram.com/"}) as r:
+                r.raise_for_status()
+                n = 0
+                with open(path, "wb") as f:
+                    for chunk in r.iter_content(1 << 16):
+                        n += len(chunk)
+                        if n > max_bytes:
+                            raise IGError("too_big", f"{n} bytes")
+                        f.write(chunk)
+            return n
+        except IGError:
+            raise
+        except Exception as e:
+            last = e
+    raise last

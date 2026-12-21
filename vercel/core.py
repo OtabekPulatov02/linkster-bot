@@ -49,6 +49,7 @@ T = {
         "photo_only_mp3": "🖼 В этом посте нет звука, только фото. Присылаю фото.",
         "skipped": "⚠️ Часть файлов больше 50 МБ, их Telegram не даёт отправить ботам: {n} шт.",
         "ig_audio": "🎵 Это ссылка на страницу звука, а не на видео. Открой сам Reels с этим звуком → «Поделиться» → «Копировать ссылку».",
+        "no_audio": "🔇 В этом видео нет звуковой дорожки — MP3 сделать не из чего. Выбери MP4.",
         "ig_profile": "👤 Это ссылка на профиль, а не на пост. Открой нужный пост или Reels, нажми «Поделиться» → «Копировать ссылку» и пришли её.",
         "biz_on": ("✅ <b>Автозагрузка Instagram и YouTube включена.</b>\n\nКогда в личке пришлют или ты сам отправишь ссылку на Instagram (Reels, пост, фото, историю) или YouTube, "
                    "я отвечу на неё самим файлом от твоего имени.\n\nВыключить: Настройки → Telegram для бизнеса → Чат-боты → отключить @linkster_bot."),
@@ -99,6 +100,7 @@ T = {
         "photo_only_mp3": "🖼 Bu postda ovoz yo'q, faqat rasm. Rasmlarni yuboraman.",
         "skipped": "⚠️ Ba'zi fayllar 50 MB dan katta, Telegram botlarga ularni yuborishga ruxsat bermaydi: {n} ta.",
         "ig_audio": "🎵 Bu video emas, ovoz sahifasi havolasi. Shu ovozli Reels'ni oching → «Ulashish» → «Havolani nusxalash».",
+        "no_audio": "🔇 Bu videoda ovoz yo'q — MP3 qilib bo'lmaydi. MP4 ni tanlang.",
         "ig_profile": "👤 Bu post emas, profil havolasi. Kerakli post yoki Reels'ni oching, «Ulashish» → «Havolani nusxalash» ni bosing va yuboring.",
         "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga yoki siz Instagram (Reels, post, rasm, hikoya) yoki YouTube havolasini yuborsangiz, "
                    "men sizning nomingizdan unga faylning o\'zi bilan javob beraman.\n\nO'chirish: Sozlamalar → Telegram Business → Chat-botlar → @linkster_bot ni uzing."),
@@ -331,7 +333,10 @@ def to_mp3(src: Path, out: Path, kbps):
     r = subprocess.run([str(TMP / "ffmpeg"), "-y", "-i", str(src), "-vn", "-codec:a", "libmp3lame",
                         "-b:a", f"{kbps}k", str(out)], capture_output=True, timeout=200)
     if r.returncode != 0 or not out.exists():
-        raise JobError("fail", detail=f"ffmpeg: {r.stderr[-300:].decode(errors='ignore')}")
+        err = r.stderr[-300:].decode(errors='ignore')
+        if "does not contain any stream" in err or "matches no streams" in err:
+            raise JobError("no_audio", detail="ffmpeg: no audio track")
+        raise JobError("fail", detail=f"ffmpeg: {err}")
     return out
 
 
@@ -575,6 +580,8 @@ def run_health(notify_ok=False):
     igs, igd = instagram_check()
     if notify_ok and admin_id():
         lines = ["✅ YouTube: работает." if ok else f"⚠️ YouTube: не пускает ({detail[:150]})",
+                 ("🛡 Резидентный прокси: подключён." if os.environ.get("PROXY_URL") else
+                  "🛡 Резидентный прокси: не подключён (PROXY_URL пуст)."),
                  "🔄 Автопродление входа: " + ("включено (есть google.com cookies)." if "google.com" in
                                               ((kv_get("cookies") or {}).get("v") or "") else
                                               "нет google.com cookies — выгрузи через Export All Cookies."),
@@ -714,6 +721,53 @@ def persist_cookies():
 CLIENT_LADDER = [None, ["tv"], ["web_safari"], ["mweb"], ["android_vr"], ["ios"], ["web_embedded"]]
 
 
+_PROXY = {"sid": None}
+
+
+def new_proxy_session():
+    """One sticky residential IP per job: the same IP fetches the page and downloads the media
+    (YouTube media links are bound to the IP that asked for them; Instagram dislikes sessions hopping IPs)."""
+    import secrets
+    _PROXY["sid"] = secrets.token_hex(4)
+
+
+def proxy():
+    """PROXY_URL (a paid residential proxy) with a per-job sticky session, or None.
+    {session} in the URL is replaced; for DataImpulse (gw.dataimpulse.com) ';sessid.<id>' is added to the login."""
+    u = (os.environ.get("PROXY_URL") or "").strip()
+    if not u:
+        return None
+    if not _PROXY["sid"]:
+        new_proxy_session()
+    sid = _PROXY["sid"]
+    if "{session}" in u:
+        return u.replace("{session}", sid)
+    if "dataimpulse.com" in u and "sessid." not in u and "@" in u:
+        scheme, rest = u.split("://", 1) if "://" in u else ("http", u)
+        cred, host = rest.rsplit("@", 1)
+        login, _, pw = cred.partition(":")
+        login += (";" if "__" in login else "__") + f"sessid.{sid}"
+        return f"{scheme}://{login}:{pw}@{host}"
+    return u
+
+
+PROXY_DOWN = ("⚠️ <b>Платный прокси не работает</b> — скорее всего закончился трафик или сменился пароль.\n"
+              "Бот пока качает напрямую (с ошибками). Пополни баланс в кабинете прокси или обнови "
+              "PROXY_URL в Vercel.\n\n<code>{d}</code>")
+
+
+def proxy_watch(detail):
+    """Tell the owner when the paid proxy refuses us (balance used up, wrong password)."""
+    d = str(detail or "")
+    if os.environ.get("PROXY_URL") and any(x in d for x in ("407", "Proxy Authentication", "ProxyError",
+                                                             "Tunnel connection failed", "402 Payment")):
+        alert_admin("proxy", PROXY_DOWN.format(d=html_escape(d[:200])))
+
+
+def html_escape(t):
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def ydl_opts(outdir: Path, client=None, extra=None):
     ff, qjs = tools()
     o = {"outtmpl": str(outdir / "%(id)s.%(ext)s"), "noplaylist": True, "quiet": True, "no_warnings": True, "noprogress": True,
@@ -722,8 +776,8 @@ def ydl_opts(outdir: Path, client=None, extra=None):
          "js_runtimes": {"quickjs": {"path": qjs}}, "max_filesize": 400 * 1024 * 1024}
     if client:
         o["extractor_args"] = {"youtube": {"player_client": client}}
-    if os.environ.get("PROXY_URL"):
-        o["proxy"] = os.environ["PROXY_URL"]
+    if proxy():
+        o["proxy"] = proxy()
     ck = cookies_file()
     if ck:
         o["cookiefile"] = ck
@@ -821,6 +875,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
     t0 = time.time()
     REPLY.clear()
     BIZ.clear()
+    new_proxy_session()
     if reply_to:
         REPLY["message_id"] = reply_to
     tx = T[lang]
@@ -839,6 +894,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             ms=int((time.time() - t0) * 1000), bytes=nbytes, detail=detail)
 
     def fail_log(err, detail=None):
+        proxy_watch(detail)
         trace(f"[job] fail err={err} url={url} detail={(detail or '')[:600]}")
         if err == "login" and kind == "yt":
             alert_admin("yt_login", cookies_dead_text())
@@ -884,7 +940,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             raise JobError("ig_profile", detail="not a post, reel or story link")
         if ig.story_target(url):
             try:
-                res = ig.fetch_story(url, cookies_file())
+                res = ig.fetch_story(url, cookies_file(), proxy())
             except ig.IGError as e:   # yt-dlp needs the same login, so no point falling back to it
                 raise JobError(e.key if e.key in ("story_login", "story_gone", "private", "blocked") else "fail",
                                detail=f"story: {e.detail}")
@@ -901,7 +957,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         if fmt == "mp3" and vids:
             status("download")
             src = work / "ig_src.mp4"
-            ig.download(vids[0], src, 300 * 1024 * 1024)
+            ig.download(vids[0], src, 300 * 1024 * 1024, proxy())
             out = to_mp3(src, work / "audio.mp3", 192)
             status("upload")
             left = max(30, DEADLINE + 25 - (time.time() - t0))
@@ -925,7 +981,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             ext = "mp4" if it["type"] == "video" else "jpg"
             p = work / f"ig_{n:02d}.{ext}"
             try:
-                total += ig.download(it, p, MAX_BYTES if it["type"] == "video" else 10 * 1024 * 1024)
+                total += ig.download(it, p, MAX_BYTES if it["type"] == "video" else 10 * 1024 * 1024, proxy())
                 files.append((p, it["type"]))
             except ig.IGError:
                 skipped += 1
@@ -1029,6 +1085,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
     kind = clean_url(url)[1]
     svc = "Instagram" if kind == "ig" else "YouTube"
     REPLY.clear(); REPLY["message_id"] = reply_to
+    new_proxy_session()
     BIZ.clear()
     if bc_id:
         BIZ["business_connection_id"] = bc_id
@@ -1061,7 +1118,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
     try:
         tools()
         if kind == "ig":
-            res = ig.fetch_story(url, cookies_file()) if ig.story_target(url) else ig.fetch(url, cookies_file(), ydl_opts(work))
+            res = ig.fetch_story(url, cookies_file(), proxy()) if ig.story_target(url) else ig.fetch(url, cookies_file(), ydl_opts(work))
             items = res["items"]
             sent = send_by_url(chat_id, items, cap)
             if sent is True:
@@ -1072,7 +1129,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
             for n, it in enumerate(items):
                 p = work / f"b{n:02d}.{'mp4' if it['type'] == 'video' else 'jpg'}"
                 try:
-                    total += ig.download(it, p, MAX_BYTES if it["type"] == "video" else 10 * 1024 * 1024)
+                    total += ig.download(it, p, MAX_BYTES if it["type"] == "video" else 10 * 1024 * 1024, proxy())
                     files.append((p, it["type"]))
                 except ig.IGError:
                     pass
@@ -1108,6 +1165,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
         if key not in tx:
             key = "fail"
         tell_owner(key, getattr(e, "detail", None) or repr(e))
+        proxy_watch(getattr(e, "detail", None) or repr(e))
         if key == "login" and kind == "yt":
             alert_admin("yt_login", cookies_dead_text())
         if key == "story_login":
