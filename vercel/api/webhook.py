@@ -172,6 +172,16 @@ def handle(u):
     if text.startswith("/business"):
         tg("sendMessage", chat_id=chat, text=T[lang]["biz_help"], parse_mode="HTML")
         return
+    if text.startswith("/channel_check") and m["from"]["id"] == core.admin_id():
+        me = (tg("getMe").get("result") or {}).get("id")
+        r = tg("getChatMember", chat_id=core.CHANNEL, user_id=me)
+        st = (r.get("result") or {})
+        ok = st.get("status") == "administrator" and st.get("can_post_messages")
+        tg("sendMessage", chat_id=chat, text=(f"✅ Бот — админ {core.CHANNEL} и может публиковать. Контент-план включён: "
+                                              f"посты в 19:00 по Ташкенту." if ok else
+                                              f"⚠️ Бот не может публиковать в {core.CHANNEL}: "
+                                              f"{st.get('status') or r.get('description')}. Дай ему право «Публикация сообщений»."))
+        return
     if text.startswith("/promo_preview") and m["from"]["id"] == core.admin_id():
         arg = text.split(maxsplit=1)[1].strip() if " " in text else ""
         import json as _j
