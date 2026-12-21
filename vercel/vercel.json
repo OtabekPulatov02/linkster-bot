@@ -6,11 +6,11 @@
     "api/worker.py": {
       "maxDuration": 300,
       "memory": 2048,
-      "includeFiles": "{bin/**,core.py,ig.py}"
+      "includeFiles": "{bin/**,core.py,ig.py,promo.json}"
     },
     "api/webhook.py": {
       "maxDuration": 30,
-      "includeFiles": "{core.py,ig.py}",
+      "includeFiles": "{core.py,ig.py,promo.json}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/curl_cffi/**}"
     },
     "api/app.py": {
@@ -73,6 +73,10 @@
     {
       "path": "/api/keepalive",
       "schedule": "17 3 * * *"
+    },
+    {
+      "path": "/api/keepalive?promo=1",
+      "schedule": "0 14 * * *"
     }
   ]
 }

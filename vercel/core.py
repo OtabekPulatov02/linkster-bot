@@ -50,6 +50,9 @@ T = {
         "skipped": "⚠️ Часть файлов больше 50 МБ, их Telegram не даёт отправить ботам: {n} шт.",
         "ig_audio": "🎵 Это ссылка на страницу звука, а не на видео. Открой сам Reels с этим звуком → «Поделиться» → «Копировать ссылку».",
         "ig_restricted": "🔞 Instagram показывает этот пост только вошедшим пользователям: у него ограничение по возрасту или аудитории, либо аккаунт закрыт. Без входа скачать его нельзя.",
+        "promo_share": "📤 Поделиться ботом", "promo_off_btn": "🔕 Не присылать новости",
+        "promo_off": "🔕 Готово, больше не буду присылать новости. Вернуть: /news",
+        "promo_on": "🔔 Новости и полезные фишки снова включены. Отключить можно кнопкой под любым из них.",
         "no_audio": "🔇 В этом видео нет звуковой дорожки — MP3 сделать не из чего. Выбери MP4.",
         "ig_profile": "👤 Это ссылка на профиль, а не на пост. Открой нужный пост или Reels, нажми «Поделиться» → «Копировать ссылку» и пришли её.",
         "biz_on": ("✅ <b>Автозагрузка Instagram и YouTube включена.</b>\n\nКогда в личке пришлют или ты сам отправишь ссылку на Instagram (Reels, пост, фото, историю) или YouTube, "
@@ -102,6 +105,9 @@ T = {
         "skipped": "⚠️ Ba'zi fayllar 50 MB dan katta, Telegram botlarga ularni yuborishga ruxsat bermaydi: {n} ta.",
         "ig_audio": "🎵 Bu video emas, ovoz sahifasi havolasi. Shu ovozli Reels'ni oching → «Ulashish» → «Havolani nusxalash».",
         "ig_restricted": "🔞 Instagram bu postni faqat tizimga kirgan foydalanuvchilarga ko'rsatadi: yosh yoki auditoriya cheklovi bor yoki akkaunt yopiq. Kirishsiz yuklab bo'lmaydi.",
+        "promo_share": "📤 Botni ulashish", "promo_off_btn": "🔕 Yangiliklar yubormang",
+        "promo_off": "🔕 Bo'ldi, boshqa yangilik yubormayman. Qaytarish: /news",
+        "promo_on": "🔔 Yangiliklar va foydali maslahatlar yana yoqildi. Istalganining ostidagi tugma bilan o'chirish mumkin.",
         "no_audio": "🔇 Bu videoda ovoz yo'q — MP3 qilib bo'lmaydi. MP4 ni tanlang.",
         "ig_profile": "👤 Bu post emas, profil havolasi. Kerakli post yoki Reels'ni oching, «Ulashish» → «Havolani nusxalash» ni bosing va yuboring.",
         "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga yoki siz Instagram (Reels, post, rasm, hikoya) yoki YouTube havolasini yuborsangiz, "
@@ -1260,3 +1266,70 @@ def ensure_webhook():
         return {"fixed": r.get("ok"), "was": have}
     return {"ok": True, "was": have}
 
+
+
+# ---------- promo messages (retention) ----------
+# promo.json holds dated messages; the daily 14:00 UTC (19:00 Tashkent) cron sends the one dated today,
+# once, to everyone who pressed /start, except people who opted out or blocked the bot.
+# Nothing goes out unless kv 'promo_enabled' is '1' (the owner approves the texts first).
+def _kv_set_of(k):
+    try:
+        return set(json.loads((kv_get(k) or {}).get("v") or "[]"))
+    except ValueError:
+        return set()
+
+
+def promo_opt(uid, off=True):
+    ids = _kv_set_of("promo_off")
+    (ids.add if off else ids.discard)(int(uid))
+    kv_set("promo_off", json.dumps(sorted(ids)))
+
+
+def promo_kb(lang, uid):
+    tx = T.get(lang, T["ru"])
+    kb = share_kb(lang, uid)["inline_keyboard"]
+    kb[0][0]["text"] = tx["promo_share"]
+    return {"inline_keyboard": kb + [[{"text": tx["promo_off_btn"], "callback_data": "promo:off"}]]}
+
+
+def run_promo(date=None, only=None, force=False):
+    """Send today's promo. only=<user id> sends just to that user (preview) and does not mark it sent."""
+    from datetime import datetime, timedelta, timezone
+    if not force and (kv_get("promo_enabled") or {}).get("v") != "1":
+        return "disabled"
+    date = date or (datetime.now(timezone.utc) + timedelta(hours=5)).strftime("%Y-%m-%d")
+    items = json.loads((HERE / "promo.json").read_text())
+    entry = next((i for i in items if i["date"] == date), None)
+    if not entry:
+        return f"nothing for {date}"
+    if only:
+        targets = [{"id": int(only), "lang": "ru"}]
+    else:
+        if (kv_get(f"promo_sent:{date}") or {}).get("v"):
+            return "already sent"
+        kv_set(f"promo_sent:{date}", str(time.time()))     # mark first: a retried cron must not double-send
+        targets = _rpc("linkster_promo_targets") or []
+    off, blocked = _kv_set_of("promo_off"), _kv_set_of("promo_blocked")
+    sent, skipped, failed = 0, 0, 0
+    for t in targets:
+        uid, lang = int(t["id"]), ("uz" if t.get("lang") == "uz" else "ru")
+        if not only and (uid in off or uid in blocked):
+            skipped += 1
+            continue
+        r = tg("sendMessage", chat_id=uid, text=entry[lang], parse_mode="HTML", disable_web_page_preview=True,
+               reply_markup=promo_kb(lang, uid))
+        if r.get("ok"):
+            sent += 1
+        else:
+            failed += 1
+            if r.get("error_code") == 403:   # blocked the bot or deleted the account: never message again
+                blocked.add(uid)
+        time.sleep(0.05)
+    if not only:
+        kv_set("promo_blocked", json.dumps(sorted(blocked)))
+        log("promo", admin_id(), detail=f"{date} {entry['topic']}: sent {sent}, skipped {skipped}, failed {failed}")
+        if admin_id():
+            tg("sendMessage", chat_id=admin_id(),
+               text=f"📣 Промо «{entry['topic']}» ({date}) отправлено: {sent} · пропущено (отписались/заблокировали): "
+                    f"{skipped} · ошибок: {failed}")
+    return f"sent {sent}, skipped {skipped}, failed {failed}"

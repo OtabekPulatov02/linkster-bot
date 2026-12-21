@@ -137,6 +137,13 @@ def handle(u):
         msg = cq.get("message") or {}
         lang = lang_of(cq["from"])
         data = cq.get("data", "")
+        if data == "promo:off":
+            core.promo_opt(cq["from"]["id"], off=True)
+            tg("answerCallbackQuery", callback_query_id=cq["id"], text=T[lang]["promo_off"], show_alert=True)
+            if msg:
+                tg("editMessageReplyMarkup", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
+                   reply_markup={"inline_keyboard": []})
+            return
         if not data.startswith("d:") or not msg:
             return tg("answerCallbackQuery", callback_query_id=cq["id"])
         fmt = "mp3" if data == "d:mp3" else "mp4"
@@ -164,6 +171,18 @@ def handle(u):
         return handle_group(m, text)
     if text.startswith("/business"):
         tg("sendMessage", chat_id=chat, text=T[lang]["biz_help"], parse_mode="HTML")
+        return
+    if text.startswith("/news"):
+        core.promo_opt(m["from"]["id"], off=False)
+        tg("sendMessage", chat_id=chat, text=T[lang]["promo_on"])
+        return
+    if text.startswith("/promo_preview") and m["from"]["id"] == core.admin_id():
+        arg = text.split(maxsplit=1)[1].strip() if " " in text else ""
+        import json as _j
+        items = _j.loads((core.HERE / "promo.json").read_text())
+        for it in items if arg in ("", "all") else [i for i in items if i["date"] == arg]:
+            tg("sendMessage", chat_id=chat, text=f"🗓 <b>{it['date']}</b> · {it['topic']}\n\n{it['ru']}", parse_mode="HTML",
+               disable_web_page_preview=True, reply_markup=core.promo_kb("ru", chat))
         return
     if text.startswith(("/start", "/help")):
         arg = text.split(maxsplit=1)[1] if " " in text else ""

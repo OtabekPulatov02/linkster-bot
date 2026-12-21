@@ -13,6 +13,8 @@ class handler(BaseHTTPRequestHandler):
         try:
             if p.get("mode") == "health":
                 core.run_health(notify_ok=bool(p.get("notify_ok")))
+            elif p.get("mode") == "promo":
+                core.run_promo()
             elif p.get("mode") == "business":
                 core.run_business_job(p["bc"], p["chat_id"], p["reply_to"], p["url"], p["owner"], p["lang"],
                                       p.get("source", "business"))
