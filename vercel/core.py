@@ -364,8 +364,27 @@ def who(user):
     return {k: user.get(k) for k in ("first_name", "last_name", "username") if user.get(k)}
 
 
+_CRED_RE = re.compile(r"(?:[a-z0-9+.-]+://)?[^\s'\"()]*:[^\s'\"()]*@(?:gw\.)?[a-z0-9.-]*(?:dataimpulse|proxy)[a-z0-9.-]*(?::\d+)?",
+                      re.I)
+
+
+def redact(v):
+    """Never let proxy credentials reach logs, the database or Telegram."""
+    if not isinstance(v, str) or not v:
+        return v
+    v = _CRED_RE.sub("<proxy>", v)
+    raw = os.environ.get("PROXY_URL") or ""
+    if "@" in raw:
+        cred = raw.split("://", 1)[-1].rsplit("@", 1)[0]
+        for part in {cred, *cred.split(":", 1)}:
+            if len(part) >= 6:
+                v = v.replace(part, "<proxy>")
+    return v
+
+
 def log(kind, user_id=None, **kw):
     """Fire metrics event to Supabase. Never raises, never blocks long."""
+    kw = {k: redact(v) for k, v in kw.items()}
     url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_KEY")
     if not (url and key and os.environ.get("LOG_KEY")):
         return
@@ -741,13 +760,20 @@ def proxy():
         new_proxy_session()
     sid = _PROXY["sid"]
     if "{session}" in u:
-        return u.replace("{session}", sid)
-    if "dataimpulse.com" in u and "sessid." not in u and "@" in u:
+        u = u.replace("{session}", sid)
+    elif "dataimpulse.com" in u and "sessid." not in u and "@" in u:
         scheme, rest = u.split("://", 1) if "://" in u else ("http", u)
         cred, host = rest.rsplit("@", 1)
         login, _, pw = cred.partition(":")
         login += (";" if "__" in login else "__") + f"sessid.{sid}"
-        return f"{scheme}://{login}:{pw}@{host}"
+        u = f"{scheme}://{login}:{pw}@{host}"
+    # special characters in the login or password (@ : / # ?) must be percent-encoded in a proxy URL
+    if "@" in u:
+        from urllib.parse import quote, unquote
+        scheme, rest = u.split("://", 1) if "://" in u else ("http", u)
+        cred, host = rest.rsplit("@", 1)
+        login, _, pw = cred.partition(":")
+        u = f"{scheme}://{quote(unquote(login), safe=';.-_~')}:{quote(unquote(pw), safe='')}@{host}"
     return u
 
 
@@ -761,7 +787,7 @@ def proxy_watch(detail):
     d = str(detail or "")
     if os.environ.get("PROXY_URL") and any(x in d for x in ("407", "Proxy Authentication", "ProxyError",
                                                              "Tunnel connection failed", "402 Payment")):
-        alert_admin("proxy", PROXY_DOWN.format(d=html_escape(d[:200])))
+        alert_admin("proxy", PROXY_DOWN.format(d=html_escape(redact(d)[:200])))
 
 
 def html_escape(t):
@@ -792,7 +818,7 @@ class JobError(Exception):
 
 def trace(*a):
     """Diagnostics to stderr, flushed, so they reach the Vercel runtime logs."""
-    print(*a, file=sys.stderr, flush=True)
+    print(*(redact(str(x)) for x in a), file=sys.stderr, flush=True)
 
 
 def with_ladder(fn, kind, t0, notify):

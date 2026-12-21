@@ -47,6 +47,6 @@ class handler(BaseHTTPRequestHandler):
                     break
                 except Exception as e:
                     out[f"ytdlp {c}"] = "ERR " + str(e)[:300]
-        b = json.dumps(out, ensure_ascii=False, indent=1).encode()
+        b = core.redact(json.dumps(out, ensure_ascii=False, indent=1)).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b)
