@@ -1270,7 +1270,7 @@ def ensure_webhook():
 
 # ---------- promo messages (retention) ----------
 # promo.json holds dated messages; the daily 14:00 UTC (19:00 Tashkent) cron sends the one dated today,
-# once, to everyone who pressed /start, except people who opted out or blocked the bot.
+# once, to everyone who pressed /start, except people who blocked the bot (Telegram refuses those anyway).
 # Nothing goes out unless kv 'promo_enabled' is '1' (the owner approves the texts first).
 def _kv_set_of(k):
     try:
@@ -1289,7 +1289,7 @@ def promo_kb(lang, uid):
     tx = T.get(lang, T["ru"])
     kb = share_kb(lang, uid)["inline_keyboard"]
     kb[0][0]["text"] = tx["promo_share"]
-    return {"inline_keyboard": kb + [[{"text": tx["promo_off_btn"], "callback_data": "promo:off"}]]}
+    return {"inline_keyboard": kb}   # no opt-out button: people can mute the chat in Telegram itself
 
 
 def run_promo(date=None, only=None, force=False):
@@ -1313,7 +1313,7 @@ def run_promo(date=None, only=None, force=False):
     sent, skipped, failed = 0, 0, 0
     for t in targets:
         uid, lang = int(t["id"]), ("uz" if t.get("lang") == "uz" else "ru")
-        if not only and (uid in off or uid in blocked):
+        if not only and uid in blocked:
             skipped += 1
             continue
         r = tg("sendMessage", chat_id=uid, text=entry[lang], parse_mode="HTML", disable_web_page_preview=True,
@@ -1330,6 +1330,6 @@ def run_promo(date=None, only=None, force=False):
         log("promo", admin_id(), detail=f"{date} {entry['topic']}: sent {sent}, skipped {skipped}, failed {failed}")
         if admin_id():
             tg("sendMessage", chat_id=admin_id(),
-               text=f"📣 Промо «{entry['topic']}» ({date}) отправлено: {sent} · пропущено (отписались/заблокировали): "
+               text=f"📣 Промо «{entry['topic']}» ({date}) отправлено: {sent} · пропущено (заблокировали бота): "
                     f"{skipped} · ошибок: {failed}")
     return f"sent {sent}, skipped {skipped}, failed {failed}"

@@ -172,10 +172,6 @@ def handle(u):
     if text.startswith("/business"):
         tg("sendMessage", chat_id=chat, text=T[lang]["biz_help"], parse_mode="HTML")
         return
-    if text.startswith("/news"):
-        core.promo_opt(m["from"]["id"], off=False)
-        tg("sendMessage", chat_id=chat, text=T[lang]["promo_on"])
-        return
     if text.startswith("/promo_preview") and m["from"]["id"] == core.admin_id():
         arg = text.split(maxsplit=1)[1].strip() if " " in text else ""
         import json as _j
