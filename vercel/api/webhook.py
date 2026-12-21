@@ -116,6 +116,19 @@ def handle_inline(q):
     button = {"text": tx["inline_open"], "start_parameter": f"inline_{(q.get('from') or {}).get('id', '')}"}
     url, kind = clean_url(q.get("query") or "")
     results = []
+    uid = (q.get("from") or {}).get("id")
+    if not url and (q.get("query") or "").strip().lower() in ("", "share"):
+        # the designed invite card: picture + text + one button; the invite code hides behind the button
+        base = f"https://{os.environ.get('VERCEL_PROJECT_PRODUCTION_URL') or 'linkster-bot.vercel.app'}"
+        card = f"{base}/media/share-card.jpg"
+        results.append({"type": "photo", "id": "share", "photo_url": card, "thumbnail_url": card,
+                        "title": tx["share_card_title"], "description": tx["share_card_desc"],
+                        "caption": tx["share_card"], "parse_mode": "HTML", "photo_width": 1280, "photo_height": 720,
+                        "reply_markup": {"inline_keyboard": [[{"text": tx["share_open"],
+                                                                "url": core.invite_link(uid or 0)}]]}})
+        core.log("share_card", uid, lang=lang)
+        return tg("answerInlineQuery", inline_query_id=q["id"], results=results, cache_time=0, is_personal=True,
+                  button=button)
     if kind == "ig" and (ig.shortcode(url) or ig.story_target(url)):
         try:
             params = {"quiet": True, "no_warnings": True, "skip_download": True, "socket_timeout": 15}
@@ -168,6 +181,19 @@ def handle(u):
         msg = cq.get("message") or {}
         lang = lang_of(cq["from"])
         data = cq.get("data", "")
+        if data.startswith("rate:") and data[5:].isdigit():
+            k, uid = int(data[5:]), cq["from"]["id"]
+            core.log("rating", uid, lang=lang, detail=str(k))
+            tg("answerCallbackQuery", callback_query_id=cq["id"], text="⭐" * k)
+            if msg:
+                tg("editMessageText", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
+                   text=T[lang]["rate_hi"] if k >= 4 else T[lang]["rate_lo"],
+                   reply_markup=core.share_kb(lang, uid) if k >= 4 else None)
+            if k <= 3:
+                core.kv_set(f"await_fb:{uid}", "1")
+            if core.admin_id():
+                tg("sendMessage", chat_id=core.admin_id(), text=f"{'⭐' * k} оценка от id {uid}")
+            return
         if data == "promo:off":
             core.promo_opt(cq["from"]["id"], off=True)
             tg("answerCallbackQuery", callback_query_id=cq["id"], text=T[lang]["promo_off"], show_alert=True)
@@ -241,12 +267,22 @@ def handle(u):
         return
     if text.startswith(("/start", "/help")):
         arg = text.split(maxsplit=1)[1] if " " in text else ""
-        ref = arg[4:] if arg.startswith("ref_") and arg[4:].isdigit() and arg[4:] != str(m["from"]["id"]) else None
+        ref = core.ref_from(arg)
+        ref = ref if ref and ref != m["from"]["id"] else None
         core.log("start", m["from"]["id"], lang=lang, source="bot", detail=(f"ref:{ref}" if ref else (arg[:40] or None)),
                  **core.who(m["from"]))
         tg("sendMessage", chat_id=chat, text=T[lang]["start"], parse_mode="HTML")
         return
     url, kind = clean_url(text)
+    if not url and (core.kv_get(f"await_fb:{m['from']['id']}") or {}).get("v") == "1":
+        core.kv_set(f"await_fb:{m['from']['id']}", "0")
+        u = m["from"]
+        core.log("feedback", u["id"], lang=lang, detail=text[:500])
+        if core.admin_id():
+            tg("sendMessage", chat_id=core.admin_id(), text=f"💬 Отзыв от {u.get('first_name', '')} "
+               f"@{u.get('username') or '—'} (id {u['id']}):\n\n{text[:3500]}")
+        tg("sendMessage", chat_id=chat, text=T[lang]["fb_thanks"], reply_to_message_id=m["message_id"])
+        return
     if not url:
         tg("sendMessage", chat_id=chat, text=T[lang][kind], reply_to_message_id=m["message_id"])
         return

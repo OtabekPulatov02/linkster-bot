@@ -60,6 +60,15 @@ T = {
                       "{dl30} скачиваний за 30 дней.\n\nФорматы:\n• строка спонсора после скачивания\n"
                       "• пост в рассылке по всем пользователям\n• пост в канале @linkster_channel\n\n"
                       "Связаться: @otabekpulatov"),
+        "share_card": ("📥 <b>Linkster</b> — видео из Instagram и YouTube прямо в Telegram\n\n"
+                       "• Reels, Shorts, сторис и фото\n• MP4 или MP3 в один тап\n• Работает в личке, группах и любом чате\n\n"
+                       "Просто пришли ссылку 👇"),
+        "share_card_title": "Отправить карточку Linkster", "share_card_desc": "Красивое приглашение с кнопкой",
+        "share_open": "📥 Открыть Linkster",
+        "rate_q": "🙌 Ты уже скачал несколько видео. Как тебе бот?",
+        "rate_hi": "Спасибо! ❤️ Если не сложно — поделись ботом с другом, это очень помогает.",
+        "rate_lo": "Спасибо за честность. Напиши одним сообщением, что улучшить — я прочитаю лично.",
+        "fb_thanks": "Спасибо, передал разработчику 🙏",
         "no_audio": "🔇 В этом видео нет звуковой дорожки — MP3 сделать не из чего. Выбери MP4.",
         "ig_profile": "👤 Это ссылка на профиль, а не на пост. Открой нужный пост или Reels, нажми «Поделиться» → «Копировать ссылку» и пришли её.",
         "biz_on": ("✅ <b>Автозагрузка Instagram и YouTube включена.</b>\n\nКогда в личке пришлют или ты сам отправишь ссылку на Instagram (Reels, пост, фото, историю) или YouTube, "
@@ -122,6 +131,15 @@ T = {
                       "30 kunda {dl30} yuklab olish.\n\nFormatlar:\n• yuklab olingandan keyin homiy qatori\n"
                       "• barcha foydalanuvchilarga xabar\n• @linkster_channel kanalida post\n\n"
                       "Bog'lanish: @otabekpulatov"),
+        "share_card": ("📥 <b>Linkster</b> — Instagram va YouTube videolari to'g'ridan-to'g'ri Telegramda\n\n"
+                       "• Reels, Shorts, storis va rasmlar\n• Bir bosishda MP4 yoki MP3\n• Lichkada, guruhlarda va istalgan chatda\n\n"
+                       "Shunchaki havola yuboring 👇"),
+        "share_card_title": "Linkster kartasini yuborish", "share_card_desc": "Tugmali chiroyli taklif",
+        "share_open": "📥 Linkster'ni ochish",
+        "rate_q": "🙌 Bir nechta video yuklab oldingiz. Bot sizga qanday?",
+        "rate_hi": "Rahmat! ❤️ Qiyin bo'lmasa — botni do'stingizga ulashing, bu juda yordam beradi.",
+        "rate_lo": "Samimiyligingiz uchun rahmat. Nimani yaxshilash kerakligini bitta xabarda yozing — o'zim o'qiyman.",
+        "fb_thanks": "Rahmat, dasturchiga yetkazdim 🙏",
         "no_audio": "🔇 Bu videoda ovoz yo'q — MP3 qilib bo'lmaydi. MP4 ni tanlang.",
         "ig_profile": "👤 Bu post emas, profil havolasi. Kerakli post yoki Reels'ni oching, «Ulashish» → «Havolani nusxalash» ni bosing va yuboring.",
         "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga yoki siz Instagram (Reels, post, rasm, hikoya) yoki YouTube havolasini yuborsangiz, "
@@ -534,12 +552,35 @@ def cookies_file():
 BOT_USERNAME = "linkster_bot"
 
 
+B36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+
+def share_code(uid):
+    """Short, clean invite code: 'f' + the user id in base 36 (282951834 -> f4o9rp6)."""
+    n, out = int(uid), ""
+    while n:
+        n, r = divmod(n, 36)
+        out = B36[r] + out
+    return "f" + (out or "0")
+
+
+def ref_from(arg):
+    """Inviter's user id from a /start argument: new 'f<base36>' codes and old 'ref_<id>' links."""
+    if arg.startswith("ref_") and arg[4:].isdigit():
+        return int(arg[4:])
+    if 6 <= len(arg) <= 12 and arg[0] == "f" and all(c in B36 for c in arg[1:]):
+        return int(arg[1:], 36)
+    return None
+
+
+def invite_link(uid):
+    return f"https://t.me/{BOT_USERNAME}?start={share_code(uid)}"
+
+
 def share_kb(lang, uid):
-    from urllib.parse import quote
+    """'Share' opens the chat picker and sends a designed card (inline result 'share'), not a bare link."""
     tx = T.get(lang, T["ru"])
-    link = f"https://t.me/{BOT_USERNAME}?start=ref_{uid}"
-    return {"inline_keyboard": [[{"text": tx["share_btn"],
-                                  "url": f"https://t.me/share/url?url={quote(link)}&text={quote(tx['share_text'])}"}]]}
+    return {"inline_keyboard": [[{"text": tx["share_btn"], "switch_inline_query": "share"}]]}
 
 
 def admin_id():
@@ -1312,7 +1353,7 @@ def promo_opt(uid, off=True):
 def promo_kb(lang, uid):
     tx = T.get(lang, T["ru"])
     kb = share_kb(lang, uid)["inline_keyboard"]
-    kb[0][0]["text"] = tx["promo_share"]
+    kb[0][0]["text"] = tx["promo_share"]   # same designed share card
     return {"inline_keyboard": kb}   # no opt-out button: people can mute the chat in Telegram itself
 
 
@@ -1425,6 +1466,11 @@ def growth_nudge(uid, lang):
         k = f"okc:{uid}"
         n = int((kv_get(k) or {}).get("v") or 0) + 1
         kv_set(k, str(n))
+        if n == 6:
+            tx = T.get(lang, T["ru"])
+            tg("sendMessage", chat_id=uid, text=tx["rate_q"], reply_markup={"inline_keyboard": [[
+                {"text": "⭐" * k, "callback_data": f"rate:{k}"} for k in (1, 2, 3)], [
+                {"text": "⭐" * k, "callback_data": f"rate:{k}"} for k in (4, 5)]]})
         if n == 3:
             tx = T.get(lang, T["ru"])
             tg("sendMessage", chat_id=uid, text=tx["nudge_group"], parse_mode="HTML",
