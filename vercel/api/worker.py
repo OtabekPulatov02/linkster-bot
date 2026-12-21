@@ -14,7 +14,7 @@ class handler(BaseHTTPRequestHandler):
             if p.get("mode") == "health":
                 core.run_health(notify_ok=bool(p.get("notify_ok")))
             elif p.get("mode") == "promo":
-                for job in (core.run_channel, core.run_promo):   # one failing must not stop the other
+                for job in (core.run_channel, core.run_promo, core.weekly_report):   # one failing must not stop the other
                     try:
                         print("[daily]", job.__name__, job())
                     except Exception as e:

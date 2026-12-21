@@ -45,6 +45,11 @@
       "maxDuration": 60,
       "includeFiles": "core.py",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}"
+    },
+    "api/r.py": {
+      "maxDuration": 10,
+      "includeFiles": "core.py",
+      "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}"
     }
   },
   "rewrites": [

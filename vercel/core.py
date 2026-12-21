@@ -53,6 +53,13 @@ T = {
         "promo_share": "📤 Поделиться ботом", "promo_off_btn": "🔕 Не присылать новости",
         "promo_off": "🔕 Готово, больше не буду присылать новости. Вернуть: /news",
         "promo_on": "🔔 Новости и полезные фишки снова включены. Отключить можно кнопкой под любым из них.",
+        "nudge_group": ("👥 <b>Совет:</b> добавь меня в групповой чат — буду отвечать на ссылки самим видео, "
+                        "и никому не придётся открывать Instagram или YouTube."),
+        "nudge_group_btn": "➕ Добавить в группу",
+        "advertise": ("📢 <b>Реклама в Linkster</b>\n\nАудитория: {users} пользователей, {active30} активных за 30 дней, "
+                      "{dl30} скачиваний за 30 дней.\n\nФорматы:\n• строка спонсора после скачивания\n"
+                      "• пост в рассылке по всем пользователям\n• пост в канале @linkster_channel\n\n"
+                      "Связаться: @otabekpulatov"),
         "no_audio": "🔇 В этом видео нет звуковой дорожки — MP3 сделать не из чего. Выбери MP4.",
         "ig_profile": "👤 Это ссылка на профиль, а не на пост. Открой нужный пост или Reels, нажми «Поделиться» → «Копировать ссылку» и пришли её.",
         "biz_on": ("✅ <b>Автозагрузка Instagram и YouTube включена.</b>\n\nКогда в личке пришлют или ты сам отправишь ссылку на Instagram (Reels, пост, фото, историю) или YouTube, "
@@ -108,6 +115,13 @@ T = {
         "promo_share": "📤 Botni ulashish", "promo_off_btn": "🔕 Yangiliklar yubormang",
         "promo_off": "🔕 Bo'ldi, boshqa yangilik yubormayman. Qaytarish: /news",
         "promo_on": "🔔 Yangiliklar va foydali maslahatlar yana yoqildi. Istalganining ostidagi tugma bilan o'chirish mumkin.",
+        "nudge_group": ("👥 <b>Maslahat:</b> meni guruh chatiga qo'shing — havolalarga videoning o'zi bilan javob beraman, "
+                        "hech kim Instagram yoki YouTube'ni ochishi shart bo'lmaydi."),
+        "nudge_group_btn": "➕ Guruhga qo'shish",
+        "advertise": ("📢 <b>Linkster'da reklama</b>\n\nAuditoriya: {users} foydalanuvchi, 30 kunda {active30} faol, "
+                      "30 kunda {dl30} yuklab olish.\n\nFormatlar:\n• yuklab olingandan keyin homiy qatori\n"
+                      "• barcha foydalanuvchilarga xabar\n• @linkster_channel kanalida post\n\n"
+                      "Bog'lanish: @otabekpulatov"),
         "no_audio": "🔇 Bu videoda ovoz yo'q — MP3 qilib bo'lmaydi. MP4 ni tanlang.",
         "ig_profile": "👤 Bu post emas, profil havolasi. Kerakli post yoki Reels'ni oching, «Ulashish» → «Havolani nusxalash» ni bosing va yuboring.",
         "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga yoki siz Instagram (Reels, post, rasm, hikoya) yoki YouTube havolasini yuborsangiz, "
@@ -939,11 +953,21 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             ms=int((time.time() - t0) * 1000), err=err, detail=detail)
 
     def done():
-        """The status message becomes a short 'done' note with a share button (growth loop)."""
-        r = tg("editMessageText", chat_id=chat_id, message_id=msg_id, text=tx["done"],
-               reply_markup=share_kb(lang, chat_id))
+        """The status message becomes a short 'done' note with a share button (growth loop),
+        plus the sponsor line when an ad is running."""
+        body, kb = tx["done"], share_kb(lang, chat_id)
+        ad = ad_for(chat_id) if source == "bot" else None
+        if ad:
+            body += f"\n\n📢 {ad['text']}"
+            kb = {"inline_keyboard": kb["inline_keyboard"] + [[{"text": ad["btn"], "url": ad["link"]}]]}
+        r = tg("editMessageText", chat_id=chat_id, message_id=msg_id, text=body, reply_markup=kb,
+               disable_web_page_preview=True)
         if not r.get("ok"):
             tg("deleteMessage", chat_id=chat_id, message_id=msg_id)
+        elif ad:
+            log("ad_view", chat_id, detail=ad["id"])
+        if source == "bot":
+            growth_nudge(chat_id, lang)
 
     def finish(r, nbytes, note=None):
         if r.get("uncertain"):
@@ -1228,19 +1252,19 @@ PROFILE = {
          "• Reels, посты, карусели, истории, Shorts и видео YouTube\n• MP4 или MP3 одним нажатием\n"
          "• Работает в группах и в любом чате: @linkster_bot <ссылка>\n"
          "• Telegram Premium: отвечает видео в твоих личных чатах (/business)\n\nПросто пришли ссылку 👇",
-         [("start", "Как пользоваться"), ("business", "Автозагрузка в личных чатах (Premium)")]),
+         [("start", "Как пользоваться"), ("business", "Автозагрузка в личных чатах (Premium)"), ("advertise", "Реклама в боте")]),
     "uz": ("Instagram va YouTube videolarini Telegramga yuklash: Reels, post, rasm, hikoya, Shorts. MP4 va MP3.",
            "📥 Linkster — Instagram va YouTube video va musiqalarini to'g'ridan-to'g'ri Telegramga yuklang.\n\n"
            "• Reels, postlar, karusellar, hikoyalar, Shorts va YouTube videolari\n• Bir bosishda MP4 yoki MP3\n"
            "• Guruhlarda va istalgan chatda ishlaydi: @linkster_bot <havola>\n"
            "• Telegram Premium: shaxsiy chatlarda video bilan javob beradi (/business)\n\nShunchaki havola yuboring 👇",
-           [("start", "Qanday foydalanish"), ("business", "Shaxsiy chatlarda avto-yuklash (Premium)")]),
+           [("start", "Qanday foydalanish"), ("business", "Shaxsiy chatlarda avto-yuklash (Premium)"), ("advertise", "Botda reklama")]),
     "en": ("Download Instagram and YouTube videos in Telegram: Reels, posts, photos, stories, Shorts. MP4 & MP3.",
            "📥 Linkster — download videos and music from Instagram and YouTube right in Telegram.\n\n"
            "• Reels, posts, carousels, stories, Shorts and YouTube videos\n• MP4 or MP3 in one tap\n"
            "• Works in groups and in any chat: @linkster_bot <link>\n"
            "• Telegram Premium: replies with the video in your private chats (/business)\n\nJust send a link 👇",
-           [("start", "How to use"), ("business", "Auto-download in private chats (Premium)")]),
+           [("start", "How to use"), ("business", "Auto-download in private chats (Premium)"), ("advertise", "Advertise in the bot")]),
 }
 
 
@@ -1367,3 +1391,76 @@ def run_channel(date=None, force=False):
     if not ok and admin_id():
         tg("sendMessage", chat_id=admin_id(), text=f"⚠️ Пост в канал ({date}) не ушёл: {str(r.get('description'))[:200]}")
     return "ok" if ok else f"failed: {r.get('description')}"
+
+
+# ---------- monetization & growth automation ----------
+# Ad slot: one sponsor line under the "done" message in private chats. Off unless the owner sets one with
+# /ad_set; it stops by itself at its end date or impression cap. Clicks go through /api/r for counting.
+def ad_get():
+    try:
+        return json.loads((kv_get("ad_slot") or {}).get("v") or "null")
+    except ValueError:
+        return None
+
+
+def ad_for(uid):
+    ad = ad_get()
+    if not ad or not ad.get("on"):
+        return None
+    from datetime import datetime, timezone
+    if ad.get("until") and datetime.now(timezone.utc).strftime("%Y-%m-%d") > ad["until"]:
+        return None
+    if ad.get("cap"):
+        st = _rpc("linkster_growth") or {}
+        if (st.get("ad_views7") or 0) >= ad["cap"]:
+            return None
+    base = f"https://{os.environ.get('VERCEL_PROJECT_PRODUCTION_URL') or 'linkster-bot.vercel.app'}"
+    from urllib.parse import quote
+    return {**ad, "link": f"{base}/api/r?a={quote(ad['id'])}&u={uid}"}
+
+
+def growth_nudge(uid, lang):
+    """After the 3rd successful download in private chat, suggest adding the bot to a group (once per user)."""
+    try:
+        k = f"okc:{uid}"
+        n = int((kv_get(k) or {}).get("v") or 0) + 1
+        kv_set(k, str(n))
+        if n == 3:
+            tx = T.get(lang, T["ru"])
+            tg("sendMessage", chat_id=uid, text=tx["nudge_group"], parse_mode="HTML",
+               reply_markup={"inline_keyboard": [[{"text": tx["nudge_group_btn"],
+                                                   "url": f"https://t.me/{BOT_USERNAME}?startgroup=1"}]]})
+            log("nudge", uid, detail="group")
+    except Exception as e:
+        trace(f"[nudge] {repr(e)[:150]}")
+
+
+def growth_stats():
+    return _rpc("linkster_growth") or {}
+
+
+def weekly_report():
+    """Monday 19:00 Tashkent: growth numbers for the owner, once per week."""
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc) + timedelta(hours=5)
+    if now.weekday() != 0 or not admin_id():
+        return "not monday"
+    wk = now.strftime("%G-W%V")
+    if (kv_get(f"report:{wk}") or {}).get("v"):
+        return "already sent"
+    kv_set(f"report:{wk}", "1")
+    st = growth_stats()
+    ok, fail = st.get("dl7", 0), st.get("fail7", 0)
+    rate = f"{100 * ok / (ok + fail):.0f}%" if ok + fail else "—"
+    ad = ad_get()
+    lines = [f"📈 <b>Linkster за неделю</b> ({wk})", "",
+             f"👤 Всего пользователей: <b>{st.get('users', 0)}</b> (новых за 7 дн: <b>{st.get('new7', 0)}</b>)",
+             f"🔥 Активных: {st.get('active7', 0)} за 7 дн · {st.get('active30', 0)} за 30 дн",
+             f"📥 Скачиваний: {ok} (успешно {rate})",
+             f"🤝 По реф-ссылкам: {st.get('refs7', 0)} · в группах активны: {st.get('groups7', 0)}"]
+    if ad and ad.get("on"):
+        v, c = st.get("ad_views7", 0), st.get("ad_clicks7", 0)
+        lines.append(f"📢 Реклама «{ad['id']}»: {v} показов, {c} кликов (CTR {100 * c / v:.1f}%)" if v else
+                     f"📢 Реклама «{ad['id']}»: показов пока нет")
+    tg("sendMessage", chat_id=admin_id(), text="\n".join(lines), parse_mode="HTML")
+    return "sent"

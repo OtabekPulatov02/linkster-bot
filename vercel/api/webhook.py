@@ -77,6 +77,37 @@ def handle_cookie_upload(m, doc):
     core.kick_worker({"mode": "health", "notify_ok": True})
 
 
+AD_HELP = ("Реклама после скачивания:\n"
+           "<code>/ad_set id | текст | кнопка | https://ссылка | 2027-01-31 | 5000</code>\n"
+           "(дата окончания и лимит показов за 7 дней — необязательны)\n"
+           "<code>/ad_off</code> — выключить, <code>/ad_stats</code> — статистика")
+
+
+def handle_ad_admin(chat, text):
+    import json as _j
+    if text.startswith("/ad_off"):
+        ad = core.ad_get() or {}
+        ad["on"] = False
+        core.kv_set("ad_slot", _j.dumps(ad, ensure_ascii=False))
+        return tg("sendMessage", chat_id=chat, text="⏸ Реклама выключена.")
+    if text.startswith("/ad_stats"):
+        st, ad = core.growth_stats(), core.ad_get()
+        v, c = st.get("ad_views7", 0), st.get("ad_clicks7", 0)
+        state = (f"«{ad['id']}» {'включена' if ad.get('on') else 'выключена'}, до {ad.get('until') or '∞'}, "
+                 f"лимит {ad.get('cap') or '∞'}") if ad else "не задана"
+        return tg("sendMessage", chat_id=chat, text=f"📢 Реклама: {state}\nЗа 7 дней: {v} показов, {c} кликов"
+                  + (f", CTR {100 * c / v:.1f}%" if v else ""))
+    parts = [p.strip() for p in text.split(maxsplit=1)[1].split("|")] if " " in text else []
+    if len(parts) < 4 or not parts[3].startswith("https://"):
+        return tg("sendMessage", chat_id=chat, text=AD_HELP, parse_mode="HTML")
+    ad = {"id": parts[0][:40], "text": parts[1][:200], "btn": parts[2][:40], "url": parts[3], "on": True,
+          "until": parts[4] if len(parts) > 4 and parts[4] else None,
+          "cap": int(parts[5]) if len(parts) > 5 and parts[5].isdigit() else None}
+    core.kv_set("ad_slot", _j.dumps(ad, ensure_ascii=False))
+    tg("sendMessage", chat_id=chat, text=f"✅ Реклама «{ad['id']}» включена. Так её увидят после скачивания:\n\n"
+       f"✅ Готово! …\n\n📢 {ad['text']}", reply_markup={"inline_keyboard": [[{"text": ad["btn"], "url": ad["url"]}]]})
+
+
 def handle_inline(q):
     """@linkster_bot <link> in any chat: Instagram media straight from Instagram's CDN, sent 'via @linkster_bot'."""
     import ig
@@ -172,6 +203,18 @@ def handle(u):
     if text.startswith("/business"):
         tg("sendMessage", chat_id=chat, text=T[lang]["biz_help"], parse_mode="HTML")
         return
+    if text.startswith("/advertise"):
+        st = core.growth_stats()
+        tg("sendMessage", chat_id=chat, parse_mode="HTML", text=T[lang]["advertise"].format(
+            users=st.get("users", "—"), active30=st.get("active30", "—"), dl30=st.get("dl30", "—")))
+        core.log("advertise_view", m["from"]["id"], lang=lang)
+        if m["from"]["id"] != core.admin_id() and core.admin_id():
+            u = m["from"]
+            tg("sendMessage", chat_id=core.admin_id(), text=f"💼 Интерес к рекламе: {u.get('first_name', '')} "
+               f"@{u.get('username') or '—'} (id {u['id']}) открыл /advertise")
+        return
+    if m["from"]["id"] == core.admin_id() and text.startswith(("/ad_set", "/ad_off", "/ad_stats")):
+        return handle_ad_admin(chat, text)
     if text.startswith("/channel_check") and m["from"]["id"] == core.admin_id():
         me = (tg("getMe").get("result") or {}).get("id")
         r = tg("getChatMember", chat_id=core.CHANNEL, user_id=me)
