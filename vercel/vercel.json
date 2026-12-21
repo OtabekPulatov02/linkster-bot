@@ -82,6 +82,10 @@
     {
       "path": "/api/keepalive?promo=1",
       "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/keepalive?channel=1",
+      "schedule": "0 15 * * *"
     }
   ]
 }

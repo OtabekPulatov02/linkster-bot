@@ -23,6 +23,12 @@ class handler(BaseHTTPRequestHandler):
         sec = os.environ.get("CRON_SECRET")
         if sec and self.headers.get("Authorization") != f"Bearer {sec}":
             self.send_response(403); self.end_headers(); return
+        if "channel=1" in (self.path or ""):
+            import core
+            core.kick_worker({"mode": "channel"})
+            b = b'{"channel": "kicked"}'
+            self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
+            self.wfile.write(b); return
         if "promo=1" in (self.path or ""):
             import core
             core.kick_worker({"mode": "promo"})
