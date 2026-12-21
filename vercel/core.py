@@ -49,6 +49,7 @@ T = {
         "photo_only_mp3": "🖼 В этом посте нет звука, только фото. Присылаю фото.",
         "skipped": "⚠️ Часть файлов больше 50 МБ, их Telegram не даёт отправить ботам: {n} шт.",
         "ig_audio": "🎵 Это ссылка на страницу звука, а не на видео. Открой сам Reels с этим звуком → «Поделиться» → «Копировать ссылку».",
+        "ig_restricted": "🔞 Instagram показывает этот пост только вошедшим пользователям: у него ограничение по возрасту или аудитории, либо аккаунт закрыт. Без входа скачать его нельзя.",
         "no_audio": "🔇 В этом видео нет звуковой дорожки — MP3 сделать не из чего. Выбери MP4.",
         "ig_profile": "👤 Это ссылка на профиль, а не на пост. Открой нужный пост или Reels, нажми «Поделиться» → «Копировать ссылку» и пришли её.",
         "biz_on": ("✅ <b>Автозагрузка Instagram и YouTube включена.</b>\n\nКогда в личке пришлют или ты сам отправишь ссылку на Instagram (Reels, пост, фото, историю) или YouTube, "
@@ -100,6 +101,7 @@ T = {
         "photo_only_mp3": "🖼 Bu postda ovoz yo'q, faqat rasm. Rasmlarni yuboraman.",
         "skipped": "⚠️ Ba'zi fayllar 50 MB dan katta, Telegram botlarga ularni yuborishga ruxsat bermaydi: {n} ta.",
         "ig_audio": "🎵 Bu video emas, ovoz sahifasi havolasi. Shu ovozli Reels'ni oching → «Ulashish» → «Havolani nusxalash».",
+        "ig_restricted": "🔞 Instagram bu postni faqat tizimga kirgan foydalanuvchilarga ko'rsatadi: yosh yoki auditoriya cheklovi bor yoki akkaunt yopiq. Kirishsiz yuklab bo'lmaydi.",
         "no_audio": "🔇 Bu videoda ovoz yo'q — MP3 qilib bo'lmaydi. MP4 ni tanlang.",
         "ig_profile": "👤 Bu post emas, profil havolasi. Kerakli post yoki Reels'ni oching, «Ulashish» → «Havolani nusxalash» ni bosing va yuboring.",
         "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga yoki siz Instagram (Reels, post, rasm, hikoya) yoki YouTube havolasini yuborsangiz, "
@@ -737,7 +739,8 @@ def persist_cookies():
         trace(f"[cookies] persist failed {repr(e)[:200]}")
 
 
-CLIENT_LADDER = [None, ["tv"], ["web_safari"], ["mweb"], ["android_vr"], ["ios"], ["web_embedded"]]
+# web_embedded second: through the residential proxy it opens Shorts that every other client walls with "confirm you're not a bot"
+CLIENT_LADDER = [None, ["web_embedded"], ["tv"], ["web_safari"], ["mweb"], ["android_vr"], ["ios"]]
 
 
 _PROXY = {"sid": None}
@@ -974,6 +977,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             try:
                 res = ig.fetch(url, cookies_file(), ydl_opts(work))
             except ig.IGError as e:
+                if e.key == "ig_restricted":   # gated post: the generic yt-dlp pass would only fail the same way
+                    raise JobError("ig_restricted", detail=e.detail)
                 ig_errs.append(e.detail)
                 return False
         items = res["items"]

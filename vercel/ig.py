@@ -229,6 +229,10 @@ def fetch(url, cookie_path=None, ydl_params=None, proxy=None):
         res = step()
         if res:
             return done(res)
+    if any("available to everyone" in e for e in errs) or (
+            proxy and any("anon+proxy" in e and "empty media response" in e for e in errs)):
+        # a clean residential IP still gets nothing without login: the post itself is gated
+        raise IGError("ig_restricted", " | ".join(errs))
     key = "login" if any("login" in e or "http 4" in e or "rate-limit" in e for e in errs) else "private"
     raise IGError(key, " | ".join(errs))
 
