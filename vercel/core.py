@@ -577,6 +577,24 @@ def invite_link(uid):
     return f"https://t.me/{BOT_USERNAME}?start={share_code(uid)}"
 
 
+def share_photo_id():
+    """The share card as a photo already on Telegram's servers (file_id), so every client gets the whole picture.
+    Uploaded once from our URL by sending it to the owner silently, then the message is removed."""
+    fid = (kv_get("share_photo") or {}).get("v")
+    if fid:
+        return fid
+    base = f"https://{os.environ.get('VERCEL_PROJECT_PRODUCTION_URL') or 'linkster-bot.vercel.app'}"
+    r = tg("sendPhoto", chat_id=admin_id(), photo=f"{base}/media/share-card.jpg?v=2", disable_notification=True)
+    res = r.get("result") or {}
+    sizes = res.get("photo") or []
+    if not sizes:
+        raise RuntimeError(f"share card upload failed: {str(r)[:200]}")
+    fid = max(sizes, key=lambda p: p.get("width", 0))["file_id"]
+    kv_set("share_photo", fid)
+    tg("deleteMessage", chat_id=admin_id(), message_id=res["message_id"])
+    return fid
+
+
 def share_kb(lang, uid):
     """'Share' opens the chat picker and sends a designed card (inline result 'share'), not a bare link."""
     tx = T.get(lang, T["ru"])

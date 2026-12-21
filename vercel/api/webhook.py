@@ -119,11 +119,9 @@ def handle_inline(q):
     uid = (q.get("from") or {}).get("id")
     if not url and (q.get("query") or "").strip().lower() in ("", "share"):
         # the designed invite card: picture + text + one button; the invite code hides behind the button
-        base = f"https://{os.environ.get('VERCEL_PROJECT_PRODUCTION_URL') or 'linkster-bot.vercel.app'}"
-        card = f"{base}/media/share-card.jpg"
-        results.append({"type": "photo", "id": "share", "photo_url": card, "thumbnail_url": card,
+        results.append({"type": "photo", "id": "share", "photo_file_id": core.share_photo_id(),
                         "title": tx["share_card_title"], "description": tx["share_card_desc"],
-                        "caption": tx["share_card"], "parse_mode": "HTML", "photo_width": 1280, "photo_height": 720,
+                        "caption": tx["share_card"], "parse_mode": "HTML",
                         "reply_markup": {"inline_keyboard": [[{"text": tx["share_open"],
                                                                 "url": core.invite_link(uid or 0)}]]}})
         core.log("share_card", uid, lang=lang)
