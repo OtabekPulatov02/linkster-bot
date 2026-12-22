@@ -146,11 +146,22 @@ def handle_inline(q):
                      **core.who(q.get("from")))
         except Exception as e:
             print("inline ig failed", repr(e)[:300])
-    elif kind == "yt":
-        button = {"text": tx["inline_yt"], "start_parameter": "inline_yt"}
+    elif kind == "yt" and core.yt_id(url):
+        vid = core.yt_id(url)
+        fid = core.yt_cached(vid)
+        if fid:   # seen before: answer instantly with the video itself
+            results.append({"type": "video", "id": f"ytc:{vid}", "video_file_id": fid, "title": tx["inline_title"],
+                            "caption": "📥 @linkster_bot"})
+        else:     # placeholder; the worker swaps it for the video once it is sent
+            results.append({"type": "article", "id": f"yt:{vid}", "title": tx["iy_title"], "description": tx["iy_desc"],
+                            "input_message_content": {"message_text": tx["iy_wait"]},
+                            "reply_markup": {"inline_keyboard": [[{"text": tx["iy_btn"], "callback_data": f"iy:{vid}"}]]}})
+        core.log("link", (q.get("from") or {}).get("id"), lang=lang, platform="yt", fmt="mp4", source="inline",
+                 **core.who(q.get("from")))
     if not url:
         button = {"text": tx["inline_help"], "start_parameter": "inline_help"}
-    tg("answerInlineQuery", inline_query_id=q["id"], results=results, cache_time=300, is_personal=False, button=button)
+    tg("answerInlineQuery", inline_query_id=q["id"], results=results, cache_time=10 if kind == "yt" else 300,
+       is_personal=False, button=button)
 
 
 def handle_group(m, text):
@@ -174,6 +185,13 @@ def handle(u):
         return handle_business(u)
     if "inline_query" in u:
         return handle_inline(u["inline_query"])
+    if "chosen_inline_result" in u:
+        cr = u["chosen_inline_result"]
+        rid, iid = cr.get("result_id", ""), cr.get("inline_message_id")
+        if rid.startswith("yt:") and iid:
+            core.kick_worker({"mode": "inline_yt", "inline_id": iid, "vid": rid[3:], "lang": lang_of(cr.get("from") or {}),
+                              "uid": (cr.get("from") or {}).get("id")})
+        return
     if "callback_query" in u:
         cq = u["callback_query"]
         msg = cq.get("message") or {}
@@ -198,6 +216,11 @@ def handle(u):
             if msg:
                 tg("editMessageReplyMarkup", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
                    reply_markup={"inline_keyboard": []})
+            return
+        if data.startswith("iy:") and cq.get("inline_message_id"):
+            tg("answerCallbackQuery", callback_query_id=cq["id"], text=T[lang]["iy_wait"])
+            core.kick_worker({"mode": "inline_yt", "inline_id": cq["inline_message_id"], "vid": data[3:], "lang": lang,
+                              "uid": cq["from"]["id"]})
             return
         if data.startswith("rq:") and msg:
             it = core.retry_take(data[3:])

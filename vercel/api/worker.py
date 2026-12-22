@@ -13,6 +13,8 @@ class handler(BaseHTTPRequestHandler):
         try:
             if p.get("mode") == "health":
                 core.run_health(notify_ok=bool(p.get("notify_ok")))
+            elif p.get("mode") == "inline_yt":
+                print("[inline_yt]", core.run_inline_yt(p["inline_id"], p["vid"], p.get("lang", "ru"), p.get("uid")))
             elif p.get("mode") == "channel":
                 print("[daily] channel", core.run_channel())
             elif p.get("mode") == "promo":

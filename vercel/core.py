@@ -72,6 +72,8 @@ T = {
         "retry_msg": ("🔁 Недавно у тебя не получилось скачать видео:\n{url}\n\n"
                       "Сейчас должно сработать — нажми, и я попробую ещё раз."),
         "retry_btn": "🔄 Скачать ещё раз",
+        "iy_title": "▶️ Отправить видео с YouTube", "iy_desc": "Появится в чате через несколько секунд",
+        "iy_wait": "⏳ Загружаю видео с YouTube…", "iy_btn": "⏳ Загружается… (нажми, если долго)",
         "no_audio": "🔇 В этом видео нет звуковой дорожки — MP3 сделать не из чего. Выбери MP4.",
         "ig_profile": "👤 Это ссылка на профиль, а не на пост. Открой нужный пост или Reels, нажми «Поделиться» → «Копировать ссылку» и пришли её.",
         "biz_on": ("✅ <b>Автозагрузка Instagram и YouTube включена.</b>\n\nКогда в личке пришлют или ты сам отправишь ссылку на Instagram (Reels, пост, фото, историю) или YouTube, "
@@ -146,6 +148,8 @@ T = {
         "retry_msg": ("🔁 Yaqinda bu videoni yuklab bo'lmagan edi:\n{url}\n\n"
                       "Hozir chiqishi kerak — bosing, yana urinib ko'raman."),
         "retry_btn": "🔄 Qayta yuklab olish",
+        "iy_title": "▶️ YouTube videosini yuborish", "iy_desc": "Bir necha soniyada chatda paydo bo'ladi",
+        "iy_wait": "⏳ YouTube videosi yuklanmoqda…", "iy_btn": "⏳ Yuklanmoqda… (uzoq bo'lsa bosing)",
         "no_audio": "🔇 Bu videoda ovoz yo'q — MP3 qilib bo'lmaydi. MP4 ni tanlang.",
         "ig_profile": "👤 Bu post emas, profil havolasi. Kerakli post yoki Reels'ni oching, «Ulashish» → «Havolani nusxalash» ni bosing va yuboring.",
         "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga yoki siz Instagram (Reels, post, rasm, hikoya) yoki YouTube havolasini yuborsangiz, "
@@ -1347,7 +1351,8 @@ IG_COOKIES_NEEDED = ("📸 <b>Для историй Instagram нужна сес�
                      "Можно прислать вместе с cookies YouTube одним файлом — я сохраню оба.")
 
 
-UPDATES = ["message", "callback_query", "business_connection", "business_message", "inline_query"]
+UPDATES = ["message", "callback_query", "business_connection", "business_message", "inline_query",
+           "chosen_inline_result"]
 
 PROFILE = {
     "": ("Скачать видео из Instagram и YouTube в Telegram: Reels, посты, фото, истории, Shorts. MP4 и MP3.",
@@ -1650,3 +1655,78 @@ def retry_take(rid):
     if it:
         kv_set("retry_sent", json.dumps(pending))
     return it
+
+
+# ---------- YouTube in inline mode ----------
+# An inline answer must come within seconds and can only point at media Telegram can fetch, which a YouTube
+# page is not. So the inline result is a placeholder message; when it is sent (chosen_inline_result, or a tap
+# on its button) the worker downloads the video, uploads it once to get a Telegram file_id, and swaps the
+# placeholder for the video. The file_id is cached per video, so the next time inline answers instantly.
+_YT_ID = re.compile(r"(?:youtu\.be/|/shorts/|/live/|[?&]v=|/embed/)([A-Za-z0-9_-]{11})")
+
+
+def yt_id(url):
+    m = _YT_ID.search(url or "")
+    return m.group(1) if m else None
+
+
+def yt_cached(vid):
+    return (kv_get(f"ytfid:{vid}") or {}).get("v")
+
+
+def run_inline_yt(inline_id, vid, lang, uid=None):
+    tx = T.get(lang, T["ru"])
+    if (kv_get(f"iyrun:{inline_id}") or {}).get("v"):
+        return "already running"
+    kv_set(f"iyrun:{inline_id}", "1")
+    REPLY.clear(); BIZ.clear(); new_job_state()
+    url, t0 = f"https://www.youtube.com/watch?v={vid}", time.time()
+    work = Path(tempfile.mkdtemp(dir=TMP))
+    try:
+        fid = yt_cached(vid)
+        if not fid:
+            info = with_ladder(lambda c: probe(url, work, c), "yt", t0, lambda k: None)
+            if info.get("is_live"):
+                raise JobError("live")
+            dur = int(info.get("duration") or 0)
+            if dur > MAX_DURATION:
+                raise JobError("too_long")
+            h = pick_height(info)
+            while True:
+                path = with_ladder(lambda c: download_video(url, work, c, h), "yt", t0, lambda k: None)
+                if path.stat().st_size <= MAX_BYTES:
+                    break
+                lower = [x for x in (720, 480, 360, 240, 144) if x < h]
+                if not lower:
+                    raise JobError("too_big")
+                for f in work.iterdir():
+                    if f.suffix in (".mp4", ".mkv", ".webm"):
+                        f.unlink()
+                h = lower[0]
+            # Telegram needs the file on its side first: upload it silently to the owner, keep the file_id
+            r = tg_upload("sendVideo", "video", path, timeout=max(30, DEADLINE - (time.time() - t0)),
+                          chat_id=admin_id(), disable_notification="true", supports_streaming="true",
+                          duration=dur, width=info.get("width") or "", height=info.get("height") or "")
+            res = r.get("result") or {}
+            fid = (res.get("video") or res.get("document") or {}).get("file_id")
+            if not fid:
+                raise JobError("fail", detail=f"inline upload: {str(r)[:200]}")
+            tg("deleteMessage", chat_id=admin_id(), message_id=res["message_id"])
+            kv_set(f"ytfid:{vid}", fid)
+        r = tg("editMessageMedia", inline_message_id=inline_id,
+               media={"type": "video", "media": fid, "caption": "📥 @linkster_bot", "supports_streaming": True},
+               reply_markup={"inline_keyboard": []})
+        if not r.get("ok"):
+            raise JobError("fail", detail=f"inline edit: {str(r)[:200]}")
+        log("job_ok", uid, lang=lang, platform="yt", fmt="mp4", source="inline", ms=int((time.time() - t0) * 1000),
+            detail=f"inline {vid}")
+        return "ok"
+    except Exception as e:
+        key = getattr(e, "key", None) or classify_error(str(e))
+        key = key if key in tx else "fail"
+        tg("editMessageText", inline_message_id=inline_id, text=tx[key], disable_web_page_preview=True)
+        log("job_fail", uid, lang=lang, platform="yt", fmt="mp4", source="inline", err=key,
+            detail=getattr(e, "detail", None) or repr(e)[:300])
+        return f"fail {key}"
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
