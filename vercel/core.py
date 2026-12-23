@@ -390,6 +390,32 @@ def to_mp3(src: Path, out: Path, kbps):
     return out
 
 
+def media_duration(src: Path):
+    """Seconds, read from ffmpeg's banner (no ffprobe in the bundle)."""
+    r = subprocess.run([str(TMP / "ffmpeg"), "-i", str(src)], capture_output=True, timeout=30)
+    m = re.search(rb"Duration: (\d+):(\d+):(\d+\.\d+)", r.stderr)
+    return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0.0
+
+
+def shrink_video(src: Path, out: Path, limit=MAX_BYTES, budget=150):
+    """Re-encode a video that is over Telegram's bot limit so it fits: bitrate from the size budget,
+    at most 720p, fast preset. Returns out, or raises JobError('too_big')."""
+    dur = media_duration(src)
+    if not dur:
+        raise JobError("too_big", detail="shrink: unknown duration")
+    total_kbps = int(limit * 0.92 * 8 / 1000 / dur)
+    v_kbps = total_kbps - 96
+    if v_kbps < 250:          # would be unwatchable
+        raise JobError("too_big", detail=f"shrink: {dur:.0f}s needs {v_kbps} kbps")
+    cmd = [str(TMP / "ffmpeg"), "-y", "-i", str(src), "-vf", "scale='min(720,iw)':-2", "-c:v", "libx264",
+           "-preset", "veryfast", "-b:v", f"{v_kbps}k", "-maxrate", f"{int(v_kbps * 1.3)}k",
+           "-bufsize", f"{v_kbps * 2}k", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(out)]
+    r = subprocess.run(cmd, capture_output=True, timeout=budget)
+    if r.returncode != 0 or not out.exists() or out.stat().st_size > limit:
+        raise JobError("too_big", detail=f"shrink failed: {r.stderr[-200:].decode(errors='ignore')}")
+    return out
+
+
 def kick_worker(payload: dict):
     """Fire-and-forget POST to /api/worker (must outlive this request)."""
     host = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL") or os.environ["VERCEL_URL"]
@@ -1156,9 +1182,17 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             ext = "mp4" if it["type"] == "video" else "jpg"
             p = work / f"ig_{n:02d}.{ext}"
             try:
-                total += ig.download(it, p, MAX_BYTES if it["type"] == "video" else 10 * 1024 * 1024, proxy())
+                if it["type"] == "video":
+                    n_bytes = ig.download(it, p, 300 * 1024 * 1024, proxy())
+                    if n_bytes > MAX_BYTES:   # long reel: squeeze it under the bot limit instead of failing
+                        p = shrink_video(p, work / f"ig_{n:02d}_s.mp4",
+                                         budget=max(30, DEADLINE - 40 - (time.time() - t0)))
+                        n_bytes = p.stat().st_size
+                    total += n_bytes
+                else:
+                    total += ig.download(it, p, 10 * 1024 * 1024, proxy())
                 files.append((p, it["type"]))
-            except ig.IGError:
+            except (ig.IGError, JobError):
                 skipped += 1
         if not files:
             ig_errs.append(f"all {len(items)} items over the size limit")
