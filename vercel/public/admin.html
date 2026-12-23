@@ -60,8 +60,18 @@ td{padding:10px 8px;border-top:1px solid var(--line);font-weight:600;white-space
 .login .go{width:100%;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:800;font-size:15px;color:#fff;background:var(--grad);cursor:pointer}
 .login .e{color:var(--err);font-size:13px;font-weight:600;height:20px;margin-top:10px}
 .hide{display:none!important}
+.tag.mid{background:rgba(255,255,255,.07);color:var(--muted)}
 @media(max-width:860px){.kpis{grid-template-columns:repeat(2,1fr)}.grid,.grid.three{grid-template-columns:1fr}.k b{font-size:24px}}
 .mut{color:var(--muted);font-weight:500}
+.ulist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.uc{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:12px 14px;font-size:13px}
+.uc b{display:block;font-size:14px;margin-bottom:4px}.uc span{color:var(--muted);font-weight:600;display:block;margin-top:2px}
+.mut{color:var(--muted)}
+.search{background:var(--card2);border:1px solid var(--line);border-radius:10px;color:#fff;font:inherit;font-size:13px;padding:8px 12px;outline:0;width:220px}
+th.s{cursor:pointer;user-select:none}th.s:hover{color:#fff}
+tr.ur{cursor:pointer}tr.ur:hover td{background:rgba(255,255,255,.03)}
+tr.ud td{white-space:normal;color:#c9c9da;font-weight:500;background:rgba(255,255,255,.02)}
+.hide{display:none!important}
 </style>
 </head>
 <body>
@@ -109,6 +119,15 @@ td{padding:10px 8px;border-top:1px solid var(--line);font-weight:600;white-space
       <div class="p"><h3>Рефералы <span>кто привёл новых пользователей</span></h3><div id="b-refs"></div></div>
     </div>
 
+    <div class="p" style="margin-top:12px"><h3>Новые сегодня <span id="t-newc"></span></h3><div id="new-today" class="ulist"></div></div>
+
+    <div class="p" style="margin-top:12px"><h3>Все пользователи (нажали /start) <span><span id="t-allc"></span>
+      <input id="usearch" class="search" placeholder="Поиск: имя, @username, ID" style="margin-left:10px"></span></h3>
+      <div class="scroll"><table><thead><tr>
+        <th class="s" data-k="name">Пользователь</th><th class="s" data-k="first_seen">Пришёл</th><th class="s" data-k="last_seen">Последняя активность</th>
+        <th class="s" data-k="ok">Скачал</th><th class="s" data-k="fail">Ошибок</th><th class="s" data-k="lang">Язык</th><th>Откуда</th><th>Статус</th>
+      </tr></thead><tbody id="users"></tbody></table></div></div>
+
     <div class="p" style="margin-top:12px"><h3>Последние загрузки <span><span id="t-avg"></span> <a class="btn" href="/admin/history" style="margin-left:10px;padding:7px 12px;text-decoration:none">Все загрузки →</a></span></h3>
       <div class="scroll"><table><thead><tr><th>Время</th><th>Статус</th><th>Платформа</th><th>Формат</th><th>Источник</th><th>Время обр.</th><th>Размер</th><th>Пользователь</th></tr></thead><tbody id="rec"></tbody></table></div></div>
   </div>
@@ -148,7 +167,40 @@ function line(el,d){
   pts.forEach((p,i)=>{g+=`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#fff"/>`;if(n<=16||i%Math.ceil(n/8)===0)g+=`<text x="${p[0]}" y="${H-6}" text-anchor="middle">${dm(d[i].day)}</text>`});
   $(el).innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
 }
+
+let US=[],usort={k:'first_seen',d:-1},uopen=null;
+const dt=v=>v?new Date(v).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+const uname=u=>[u.first_name,u.last_name].filter(Boolean).join(' ')||(u.username?'@'+u.username:'ID '+u.user_id);
+const src=s=>!s?'сам':s.startsWith('ref:')?'приглашение':s.startsWith('ad_')?'метка '+s.slice(3):s.startsWith('inline')?'инлайн':s;
+const isToday=v=>v&&new Date(v).toDateString()===new Date().toDateString();
+function inviter(u){const s=u.start_src||'';if(s.startsWith('ref:')){const r=US.find(x=>String(x.user_id)===s.slice(4));return 'пригласил '+(r?who(r):'ID '+esc(s.slice(4)))}return esc(src(s))}
+function renderUsers(){
+  const q=($('usearch').value||'').toLowerCase().trim();
+  let L=US.filter(u=>!q||[u.first_name,u.last_name,u.username,String(u.user_id)].join(' ').toLowerCase().includes(q));
+  const k=usort.k,d=usort.d;
+  L.sort((a,b)=>{const x=k==='name'?uname(a).toLowerCase():a[k],y=k==='name'?uname(b).toLowerCase():b[k];return (x>y?1:x<y?-1:0)*d});
+  $('t-allc').textContent=N(US.length)+' всего';
+  $('users').innerHTML=L.length?L.map(u=>{
+    const st=u.blocked?'<span class="tag bad">заблокировал</span>':u.ok?'<span class="tag ok">активный</span>':'<span class="tag mid">без скачиваний</span>';
+    const row=`<tr class="ur" data-id="${u.user_id}"><td>${who(u)}</td><td>${dt(u.first_seen)}</td><td>${dt(u.last_seen)}</td><td>${N(u.ok)}</td><td>${N(u.fail)}</td><td>${LG[u.lang]||u.lang||'—'}</td><td>${esc(src(u.start_src))}</td><td>${st}</td></tr>`;
+    const det=uopen===u.user_id?`<tr class="ud"><td colspan="8">
+      ID <b>${u.user_id}</b>${u.username?` · <a href="https://t.me/${esc(u.username)}" target="_blank" style="color:#b9a8ff">@${esc(u.username)}</a>`:''}<br>
+      Instagram: ${N(u.ig)} · YouTube: ${N(u.yt)} · MP3: ${N(u.mp3)} · где качает: ${(u.sources||[]).map(x=>SRC[x]||x).join(', ')||'—'}<br>
+      Business-режим: ${u.business?'подключал':'нет'} · Оценка: ${u.rating?'⭐'.repeat(+u.rating):'—'} · Последнее скачивание: ${dt(u.last_dl)}<br>
+      Источник: ${inviter(u)}</td></tr>`:'';
+    return row+det}).join(''):'<tr><td colspan="8" class="empty">Никого не нашлось</td></tr>';
+}
+function renderNew(){
+  const L=US.filter(u=>isToday(u.first_seen));
+  $('t-newc').textContent=N(L.length);
+  $('new-today').innerHTML=L.length?L.map(u=>`<div class="uc"><b>${who(u)}</b><span>пришёл в ${new Date(u.first_seen).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})} · ${esc(src(u.start_src))}</span><span>скачал: ${N(u.ok)}${u.fail?' · ошибок: '+N(u.fail):''} · ${LG[u.lang]||u.lang||''}</span></div>`).join(''):'<div class="empty">Сегодня новых пока нет</div>';
+}
+document.addEventListener('click',e=>{
+  const th=e.target.closest('th.s');if(th){const k=th.dataset.k;usort={k,d:usort.k===k?-usort.d:-1};renderUsers();return}
+  const tr=e.target.closest('tr.ur');if(tr){const id=+tr.dataset.id;uopen=uopen===id?null:id;renderUsers();}
+});
 function render(s){
+  US=s.users||[];renderNew();renderUsers();
   const t=s.totals,td=s.today,tot=t.ok+t.fail;
   $('k-users').textContent=N(t.users);$('k-new').textContent='+'+N(td.new_users)+' новых сегодня';
   $('k-dau').textContent=N(td.users);$('k-opens').textContent=N(t.opens)+' открытий Mini App';
@@ -177,6 +229,7 @@ function logout(msg){ localStorage.removeItem('lk_admin'); key=''; clearInterval
 $('lf').addEventListener('submit',async e=>{e.preventDefault();key=$('key').value.trim();if(!key)return;
   if(await load()){localStorage.setItem('lk_admin',key);$('key').value='';show();}});
 $('out').addEventListener('click',()=>logout());
+$('usearch').addEventListener('input',renderUsers);
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;days=+b.dataset.d;localStorage.setItem('lk_days',days);
   [...$('days').children].forEach(x=>x.classList.toggle('on',x===b));load();});
 [...$('days').children].forEach(x=>x.classList.toggle('on',+x.dataset.d===days));

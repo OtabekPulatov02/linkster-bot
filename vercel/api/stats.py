@@ -39,7 +39,7 @@ def fill_names(data):
         return
     with ThreadPoolExecutor(8) as ex:
         found = {u["user_id"]: u for u in ex.map(lookup, ids) if u}
-    for row in (data.get("top_users") or []) + (data.get("recent") or []):
+    for row in (data.get("top_users") or []) + (data.get("recent") or []) + (data.get("users") or []):
         u = found.get(row.get("user_id"))
         if u and not (row.get("first_name") or row.get("username")):
             row.update({k: v for k, v in u.items() if k != "user_id"})
@@ -71,5 +71,14 @@ class handler(BaseHTTPRequestHandler):
             data["refs"] = rr.json() if rr.status_code == 200 else []
         except Exception:
             data["refs"] = []
+        try:
+            ru = requests.post(f"{SB()}/rest/v1/rpc/linkster_users_list", timeout=15, headers=HDR(), json={"p_key": key})
+            data["users"] = ru.json() if ru.status_code == 200 else []
+        except Exception:
+            data["users"] = []
+        # users without a stored name: look them up too (same getChat path as top/recent)
+        data.setdefault("unnamed", [])
+        data["unnamed"] = list({*data["unnamed"], *[u["user_id"] for u in data["users"]
+                                                     if not (u.get("first_name") or u.get("username"))]})[:60]
         fill_names(data)
         self._send(200, json.dumps(data, ensure_ascii=False).encode())
