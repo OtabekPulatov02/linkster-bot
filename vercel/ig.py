@@ -10,6 +10,7 @@ import html, json, re
 from http.cookiejar import MozillaCookieJar
 
 import requests
+from urllib.parse import urlparse
 
 SC_RE = re.compile(r"instagram\.com/(?:[A-Za-z0-9_.]+/)?(?:p|reel|reels|tv)/(?!audio/)([A-Za-z0-9_-]{5,})")
 AUDIO_RE = re.compile(r"instagram\.com/reels?/audio/")
@@ -280,7 +281,16 @@ def _api(s, path, params=None, mobile=False):
     if r.status_code == 404:
         raise IGError("story_gone", f"{path}: 404")
     if r.status_code != 200 or not r.text.lstrip().startswith("{"):
-        raise IGError("blocked", f"{path}: http {r.status_code}")
+        # say what came back instead of JSON: a login page, a checkpoint, or a throttle page
+        import re as _re
+        title = _re.search(r"<title[^>]*>([^<]{0,80})", r.text or "")
+        where = urlparse(r.url).path if r.url else ""
+        hint = "login" if "/accounts/login" in where else ("checkpoint" if "challenge" in where or "checkpoint" in where
+                                                           else "")
+        if hint == "login":
+            raise IGError("story_login", f"{path}: redirected to login")
+        raise IGError("blocked", f"{path}: http {r.status_code}{' ' + hint if hint else ''}"
+                                 f"{' title=' + title.group(1).strip() if title else ''} at {where[:60]}")
     return r.json()
 
 

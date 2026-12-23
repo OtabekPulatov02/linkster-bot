@@ -424,6 +424,22 @@ def shrink_video(src: Path, out: Path, limit=MAX_BYTES, budget=150):
     return out
 
 
+def fetch_story_retry(url, tries=3):
+    """Stories need the session; Instagram throttles some residential IPs (429), so try a few fresh ones."""
+    import ig
+    errs = []
+    for n in range(tries if proxy() else 1):
+        if n:
+            new_proxy_session()
+        try:
+            return ig.fetch_story(url, cookies_file(), proxy())
+        except ig.IGError as e:
+            errs.append(e.detail)
+            if e.key != "blocked":
+                raise
+    raise ig.IGError("blocked", " || ".join(errs)[:900])
+
+
 def kick_worker(payload: dict):
     """Fire-and-forget POST to /api/worker (must outlive this request)."""
     host = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL") or os.environ["VERCEL_URL"]
@@ -1147,7 +1163,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             raise JobError("ig_profile", detail="not a post, reel or story link")
         if ig.story_target(url):
             try:
-                res = ig.fetch_story(url, cookies_file(), proxy())
+                res = fetch_story_retry(url)
             except ig.IGError as e:   # yt-dlp needs the same login, so no point falling back to it
                 raise JobError(e.key if e.key in ("story_login", "story_gone", "private", "blocked") else "fail",
                                detail=f"story: {e.detail}")
@@ -1335,7 +1351,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
     try:
         tools()
         if kind == "ig":
-            res = ig.fetch_story(url, cookies_file(), proxy()) if ig.story_target(url) else ig.fetch(url, cookies_file(), ydl_opts(work))
+            res = fetch_story_retry(url) if ig.story_target(url) else ig.fetch(url, cookies_file(), ydl_opts(work))
             items = res["items"]
             sent = send_by_url(chat_id, items, cap)
             if sent is True:
