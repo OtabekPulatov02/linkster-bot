@@ -16,6 +16,9 @@ HERE = Path(__file__).parent
 TMP = Path(tempfile.gettempdir())
 
 URL_RE = re.compile(r"https?://[^\s<>\"']+", re.I)
+# links typed or pasted without the scheme: instagram.com/reel/…, www.youtube.com/…, youtu.be/…
+BARE_RE = re.compile(r"(?<![\w./@-])((?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com|"
+                     r"instagram\.com|instagr\.am)/[^\s<>\"']+)", re.I)
 ALLOWED = {"youtube.com": "yt", "m.youtube.com": "yt", "music.youtube.com": "yt", "youtu.be": "yt",
            "youtube-nocookie.com": "yt", "instagram.com": "ig", "instagr.am": "ig"}
 
@@ -183,9 +186,14 @@ def lang_of(user: dict) -> str:
 
 def clean_url(text):
     m = URL_RE.search(text or "")
-    if not m:
-        return None, "no_url"
-    url = m.group(0).rstrip(".,);]»")
+    if m:
+        url = m.group(0)
+    else:
+        b = BARE_RE.search(text or "")
+        if not b:
+            return None, "no_url"
+        url = "https://" + b.group(1)
+    url = url.rstrip(".,);]»")
     host = (urlparse(url).hostname or "").lower()
     host = host[4:] if host.startswith("www.") else host
     kind = ALLOWED.get(host)
