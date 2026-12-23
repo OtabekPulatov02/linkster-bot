@@ -58,6 +58,18 @@ class handler(BaseHTTPRequestHandler):
         q = parse_qs(urlparse(self.path).query)
         key = self.headers.get("X-Admin-Key") or (q.get("key") or [""])[0]
         days = int((q.get("days") or ["14"])[0] or 14)
+        if (q.get("only") or [""])[0] == "users":
+            try:
+                ru = requests.post(f"{SB()}/rest/v1/rpc/linkster_users_list", timeout=15, headers=HDR(),
+                                   json={"p_key": key})
+            except Exception:
+                return self._send(502, b'{"error":"upstream"}')
+            if ru.status_code != 200:
+                return self._send(403, b'{"error":"denied"}')
+            data = {"users": ru.json()}
+            data["unnamed"] = [u["user_id"] for u in data["users"] if not (u.get("first_name") or u.get("username"))][:60]
+            fill_names(data)
+            return self._send(200, json.dumps(data, ensure_ascii=False).encode())
         try:
             r = requests.post(f"{SB()}/rest/v1/rpc/linkster_stats", timeout=15, headers=HDR(),
                               json={"p_key": key, "p_days": days})

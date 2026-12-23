@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#000000">
+<title>Linkster · Пользователи</title>
+<link rel="icon" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--card:#0d0d14;--card2:#14141f;--line:rgba(255,255,255,.09);--text:#fff;--muted:#8c8ca3;
+  --v1:#6b4bff;--v2:#b44bff;--ok:#3ddc97;--err:#ff6b81;--grad:linear-gradient(135deg,#6b4bff,#b44bff)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Plus Jakarta Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+body::before{content:"";position:fixed;left:50%;top:-200px;width:900px;height:500px;transform:translateX(-50%);
+  background:radial-gradient(closest-side,rgba(107,75,255,.25),transparent 70%);filter:blur(30px);pointer-events:none}
+.wrap{position:relative;max-width:1100px;margin:0 auto;padding:20px 18px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0 18px;flex-wrap:wrap}
+header .l{display:flex;align-items:center;gap:14px}
+header img{height:34px;display:block;mix-blend-mode:screen}
+h1{font-size:20px;font-weight:800;letter-spacing:-.3px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card2);color:#fff;font:inherit;font-weight:700;font-size:13px;padding:10px 14px;border-radius:12px;cursor:pointer;text-decoration:none}
+.btn.main{border:0;background:var(--grad)}
+.btn:disabled{opacity:.5;cursor:default}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.pill{display:flex;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:3px}
+.pill button{border:0;background:none;color:var(--muted);font:inherit;font-weight:700;font-size:13px;padding:8px 12px;border-radius:9px;cursor:pointer}
+.pill button.on{background:var(--grad);color:#fff}
+.search{flex:1;min-width:200px;background:var(--card2);border:1.5px solid var(--line);border-radius:12px;color:#fff;font:inherit;font-weight:600;font-size:14px;padding:10px 14px;outline:0}
+.search:focus{border-color:var(--v1)}
+.sum{display:flex;gap:16px;color:var(--muted);font-size:13px;font-weight:600;margin:4px 2px 12px}
+.sum b{color:#fff}.sum .g{color:var(--ok)}.sum .r{color:var(--err)}
+.p{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:8px 10px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--muted);font-weight:600;text-align:left;padding:10px 8px;font-size:12px;position:sticky;top:0;background:var(--card)}
+td{padding:10px 8px;border-top:1px solid var(--line);font-weight:600;white-space:nowrap}
+tr.row{cursor:pointer}tr.row:hover td{background:rgba(255,255,255,.025)}
+tr.det td{white-space:normal;color:var(--muted);font-weight:500;font-size:12.5px;background:rgba(255,107,129,.05);word-break:break-word}
+.tag{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11.5px;font-weight:700}
+.tag.ok{background:rgba(61,220,151,.14);color:var(--ok)}.tag.bad{background:rgba(255,107,129,.14);color:var(--err)}
+.mut{color:var(--muted);font-weight:500}
+.empty{color:var(--muted);font-size:13px;font-weight:500;padding:18px 8px;text-align:center}
+.more{display:flex;justify-content:center;margin-top:14px}
+.hide{display:none!important}
+th.s{cursor:pointer;user-select:none}th.s:hover{color:#fff}
+tr.det td{background:rgba(107,75,255,.06);color:#c9c9da}
+.tag.mid{background:rgba(255,255,255,.07);color:var(--muted)}
+a.u{color:#b9a8ff;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="l"><img src="/logo-wide.png" alt="Linkster"><h1>Все пользователи</h1></div>
+    <a class="btn" href="/admin">← Дашборд</a>
+  </header>
+  <div class="bar">
+    <div class="pill" id="st"><button data-v="" class="on">Все</button><button data-v="new">Новые сегодня</button><button data-v="act">Активные</button><button data-v="none">Без скачиваний</button><button data-v="blk">Заблокировали</button></div>
+    <input class="search" id="q" type="search" placeholder="Имя, @username или ID" autocomplete="off">
+  </div>
+  <div class="sum" id="sum">—</div>
+  <div class="p"><div class="scroll"><table>
+    <thead><tr><th class="s" data-k="name">Пользователь</th><th class="s" data-k="first_seen">Пришёл</th><th class="s" data-k="last_seen">Последняя активность</th>
+      <th class="s" data-k="ok">Скачал</th><th class="s" data-k="fail">Ошибок</th><th class="s" data-k="lang">Язык</th><th>Откуда</th><th>Статус</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="8" class="empty">Загрузка…</td></tr></tbody></table></div></div>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const key=localStorage.getItem('lk_admin')||'';
+if(!key){location.replace('/admin');return}
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const N=n=>(n||0).toLocaleString('ru-RU');
+const LG={ru:'Русский',uz:'O‘zbek',en:'English'},SRC={bot:'Бот',miniapp:'Mini App',business:'Авто (Business)',group:'Группы',inline:'Инлайн'};
+const who=u=>{const n=[u.first_name,u.last_name].filter(Boolean).join(' '),h=u.username?'@'+u.username:'';
+  return n?`${esc(n)}${h?` <span class="mut">${esc(h)}</span>`:''}`:h?esc(h):'ID '+u.user_id};
+const uname=u=>[u.first_name,u.last_name].filter(Boolean).join(' ')||(u.username?'@'+u.username:'ID '+u.user_id);
+const dt=v=>v?new Date(v).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+const isToday=v=>v&&new Date(v).toDateString()===new Date().toDateString();
+const src=s=>!s?'сам':s.startsWith('ref:')?'приглашение':s.startsWith('ad_')?'метка '+s.slice(3):s.startsWith('inline')?'инлайн':s;
+let US=[],sort={k:'first_seen',d:-1},open=null,filt='';
+function inviter(u){const s=u.start_src||'';if(s.startsWith('ref:')){const r=US.find(x=>String(x.user_id)===s.slice(4));return 'пригласил '+(r?who(r):'ID '+esc(s.slice(4)))}return esc(src(s))}
+function render(){
+  const q=$('q').value.toLowerCase().trim();
+  let L=US.filter(u=>(!q||[u.first_name,u.last_name,u.username,String(u.user_id)].join(' ').toLowerCase().includes(q))&&
+    (!filt||(filt==='new'&&isToday(u.first_seen))||(filt==='act'&&u.ok>0&&!u.blocked)||(filt==='none'&&!u.ok&&!u.blocked)||(filt==='blk'&&u.blocked)));
+  const {k,d}=sort;L.sort((a,b)=>{const x=k==='name'?uname(a).toLowerCase():a[k],y=k==='name'?uname(b).toLowerCase():b[k];return (x>y?1:x<y?-1:0)*d});
+  const act=US.filter(u=>u.ok>0&&!u.blocked).length,blk=US.filter(u=>u.blocked).length,nw=US.filter(u=>isToday(u.first_seen)).length;
+  $('sum').innerHTML=`<span>Всего: <b>${N(US.length)}</b></span><span>Новых сегодня: <b>${N(nw)}</b></span><span class="g">Активных: <b>${N(act)}</b></span><span class="r">Заблокировали: <b>${N(blk)}</b></span>${L.length!==US.length?`<span>Показано: <b>${N(L.length)}</b></span>`:''}`;
+  $('rows').innerHTML=L.length?L.map(u=>{
+    const st=u.blocked?'<span class="tag bad">заблокировал</span>':u.ok?'<span class="tag ok">активный</span>':'<span class="tag mid">без скачиваний</span>';
+    const row=`<tr class="row" data-id="${u.user_id}"><td>${who(u)}</td><td>${dt(u.first_seen)}</td><td>${dt(u.last_seen)}</td><td>${N(u.ok)}</td><td>${N(u.fail)}</td><td>${LG[u.lang]||u.lang||'—'}</td><td>${esc(src(u.start_src))}</td><td>${st}</td></tr>`;
+    const det=open===u.user_id?`<tr class="det"><td colspan="8">ID <b>${u.user_id}</b>${u.username?` · <a class="u" href="https://t.me/${esc(u.username)}" target="_blank">@${esc(u.username)}</a>`:''}<br>
+      Instagram: ${N(u.ig)} · YouTube: ${N(u.yt)} · MP3: ${N(u.mp3)} · где качает: ${(u.sources||[]).map(x=>SRC[x]||x).join(', ')||'—'}<br>
+      Business-режим: ${u.business?'подключал':'нет'} · Оценка: ${u.rating?'⭐'.repeat(+u.rating):'—'} · Последнее скачивание: ${dt(u.last_dl)}<br>
+      Источник: ${inviter(u)}</td></tr>`:'';
+    return row+det}).join(''):'<tr><td colspan="8" class="empty">Никого не нашлось</td></tr>';
+}
+document.addEventListener('click',e=>{
+  const th=e.target.closest('th.s');if(th){const k=th.dataset.k;sort={k,d:sort.k===k?-sort.d:-1};render();return}
+  const b=e.target.closest('#st button');if(b){filt=b.dataset.v;[...$('st').children].forEach(x=>x.classList.toggle('on',x===b));render();return}
+  const tr=e.target.closest('tr.row');if(tr){const id=+tr.dataset.id;open=open===id?null:id;render()}
+});
+$('q').addEventListener('input',render);
+(async()=>{
+  try{const r=await fetch('/api/stats?only=users',{headers:{'X-Admin-Key':key},cache:'no-store'});
+    if(r.status===403){localStorage.removeItem('lk_admin');location.replace('/admin');return}
+    US=(await r.json()).users||[];render();
+  }catch(e){$('rows').innerHTML='<tr><td colspan="8" class="empty">Ошибка сети</td></tr>'}
+})();
+})();
+</script>
+</body>
+</html>

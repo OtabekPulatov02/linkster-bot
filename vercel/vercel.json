@@ -54,6 +54,10 @@
   },
   "rewrites": [
     {
+      "source": "/admin/users",
+      "destination": "/users.html"
+    },
+    {
       "source": "/admin/history",
       "destination": "/history.html"
     },
