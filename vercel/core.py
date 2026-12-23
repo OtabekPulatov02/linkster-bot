@@ -669,16 +669,23 @@ def youtube_check():
 def instagram_check():
     """Is there a working Instagram session? Returns (state, detail): state is 'ok', 'none' or 'dead'."""
     import ig
-    sess = ig._session(cookies_file())
-    if not ig._logged_in(sess):
+    if not ig._logged_in(ig._session(cookies_file())):
         return "none", "no sessionid"
-    try:
-        u = (ig._api(sess, "users/web_profile_info/", {"username": "instagram"}).get("data") or {}).get("user")
-        return ("ok", "profile api ok") if u else ("dead", "empty profile answer")
-    except ig.IGError as e:
-        if e.key == "blocked":   # 429 / non-JSON: Instagram throttles the server, the session itself may be fine
-            return "busy", f"{e.detail}"[:200]
-        return "dead", f"{e.key}: {e.detail}"[:200]
+    # check the way real downloads use the session: through the residential proxy (a datacenter IP gets 429s
+    # whatever the session), on up to two fresh IPs
+    state, detail = "busy", ""
+    for _ in range(2 if proxy() else 1):
+        new_proxy_session()
+        sess = ig._session(cookies_file(), proxy())
+        try:
+            u = (ig._api(sess, "users/web_profile_info/", {"username": "instagram"}).get("data") or {}).get("user")
+            return ("ok", "profile api ok") if u else ("dead", "empty profile answer")
+        except ig.IGError as e:
+            if e.key == "blocked":   # 429 / non-JSON on this IP: try another
+                state, detail = "busy", f"{e.detail}"[:200]
+                continue
+            return "dead", f"{e.key}: {e.detail}"[:200]
+    return state, detail
 
 
 def run_health(notify_ok=False):
