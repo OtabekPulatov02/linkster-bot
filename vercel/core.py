@@ -250,12 +250,34 @@ def classify_error(err: str) -> str:
 
 
 # ---------- Telegram ----------
+_NO_RETRY = ("answerCallbackQuery", "answerInlineQuery", "sendChatAction")
+
+
 def tg(method, **data):
-    try:
-        r = requests.post(f"{API}/{method}", json=data, timeout=20)
-        return r.json()
-    except Exception as e:
-        return {"ok": False, "description": str(e)}
+    """Telegram Bot API call. Network drops (connection reset / timeout before a reply), 429 flood waits and
+    5xx are retried up to 3 times; Telegram errors like 400/403 are returned at once."""
+    tries = 1 if method in _NO_RETRY else 3
+    last = {"ok": False, "description": "no attempt"}
+    for i in range(tries):
+        try:
+            r = requests.post(f"{API}/{method}", json=data, timeout=20)
+            try:
+                j = r.json()
+            except ValueError:
+                j = {"ok": False, "error_code": r.status_code, "description": r.text[:200]}
+        except requests.exceptions.ConnectionError as e:
+            last = {"ok": False, "network": True, "description": str(e)}
+            time.sleep(1.5 * (i + 1))
+            continue
+        except Exception as e:
+            return {"ok": False, "network": True, "description": str(e)}
+        code = j.get("error_code") or 0
+        if j.get("ok") or i == tries - 1 or not (code == 429 or code >= 500):
+            return j
+        last = j
+        wait = ((j.get("parameters") or {}).get("retry_after") or 2) if code == 429 else 2 * (i + 1)
+        time.sleep(min(wait, 15))
+    return last
 
 
 REPLY = {}   # {"message_id": ...}: media of the current job is sent as a reply to the link
@@ -1138,6 +1160,12 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             raise JobError("tg_timeout", detail=f"telegram upload unconfirmed: {r.get('description', '')}; "
                                                 f"{r.get('_size', '?')} B, {r.get('_secs', '?')} s"[:300])
         if not r.get("ok"):
+            if r.get("error_code") == 403:       # the user blocked the bot while we worked: nothing to tell them
+                try:
+                    b = _kv_set_of("promo_blocked"); b.add(int(chat_id)); kv_set("promo_blocked", json.dumps(sorted(b)))
+                except Exception:
+                    pass
+                raise JobError("user_blocked", detail=f"telegram upload: {str(r)[:200]}")
             raise JobError("fail", detail=f"telegram upload: {str(r)[:300]}")
         done()
         ok_log(nbytes, detail=note)
@@ -1292,8 +1320,11 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
                         duration=dur, width=info.get("width") or "", height=info.get("height") or "")
         finish(r, path.stat().st_size, note)
     except JobError as e:
-        status(e.key, **e.kw)
-        fail_log(e.key, e.detail)
+        if e.key == "user_blocked":   # not our error: the user blocked the bot mid-download
+            log("user_blocked", chat_id, lang=lang, platform=kind, source=source, detail=e.detail)
+        else:
+            status(e.key, **e.kw)
+            fail_log(e.key, e.detail)
     except Exception as e:  # noqa
         k = classify_error(str(e))
         status(k)
@@ -1507,7 +1538,7 @@ def run_promo(date=None, only=None, force=False):
         kv_set(f"promo_sent:{date}", str(time.time()))     # mark first: a retried cron must not double-send
         targets = _rpc("linkster_promo_targets") or []
     off, blocked = _kv_set_of("promo_off"), _kv_set_of("promo_blocked")
-    sent, skipped, failed = 0, 0, 0
+    sent, skipped, failed, retry, reasons = 0, 0, 0, [], []
     for t in targets:
         uid, lang = int(t["id"]), ("uz" if t.get("lang") == "uz" else "ru")
         if not only and uid in blocked:
@@ -1518,17 +1549,33 @@ def run_promo(date=None, only=None, force=False):
         if r.get("ok"):
             sent += 1
         else:
-            failed += 1
-            if r.get("error_code") == 403:   # blocked the bot or deleted the account: never message again
-                blocked.add(uid)
+            d = str(r.get("description") or "")
+            if r.get("error_code") == 403 or "chat not found" in d or "deactivated" in d:
+                blocked.add(uid)             # blocked the bot or deleted the account: never message again
+                skipped += 1
+            else:
+                retry.append((uid, lang, d))
         time.sleep(0.05)
+    if retry:
+        time.sleep(5)                        # network hiccup: one more pass for whoever failed
+        for uid, lang, d in retry:
+            r = tg("sendMessage", chat_id=uid, text=entry[lang], parse_mode="HTML", disable_web_page_preview=True,
+                   reply_markup=promo_kb(lang, uid))
+            if r.get("ok"):
+                sent += 1
+            else:
+                failed += 1
+                reasons.append(str(r.get("description") or d)[:60])
+            time.sleep(0.1)
     if not only:
         kv_set("promo_blocked", json.dumps(sorted(blocked)))
-        log("promo", admin_id(), detail=f"{date} {entry['topic']}: sent {sent}, skipped {skipped}, failed {failed}")
+        from collections import Counter
+        why = "; ".join(f"{k} ×{n}" for k, n in Counter(reasons).most_common(3))
+        log("promo", admin_id(), detail=f"{date} {entry['topic']}: sent {sent}, skipped {skipped}, failed {failed} {why}"[:300])
         if admin_id():
             tg("sendMessage", chat_id=admin_id(),
                text=f"📣 Промо «{entry['topic']}» ({date}) отправлено: {sent} · пропущено (заблокировали бота): "
-                    f"{skipped} · ошибок: {failed}")
+                    f"{skipped} · ошибок: {failed}" + (f"\nПричины: {why}" if why else ""))
     return f"sent {sent}, skipped {skipped}, failed {failed}"
 
 
@@ -1561,9 +1608,25 @@ def run_channel(date=None, force=False):
                reply_markup=BOT_BTN)
     ok = bool(r.get("ok"))
     log("channel", admin_id(), detail=f"{date} {post['kind']}: {'ok' if ok else str(r.get('description'))[:150]}")
-    if not ok and admin_id():
-        tg("sendMessage", chat_id=admin_id(), text=f"⚠️ Пост в канал ({date}) не ушёл: {str(r.get('description'))[:200]}")
+    if not ok:
+        n = int((kv_get(f"chan_try:{date}") or {}).get("v") or 0) + 1
+        kv_set(f"chan_try:{date}", str(n))
+        if n < 3:
+            kv_set(f"chan_sent:{date}", "")      # free the slot: the next cron run posts it again
+        if admin_id() and n >= 3:
+            tg("sendMessage", chat_id=admin_id(), text=f"⚠️ Пост в канал ({date}) не ушёл после {n} попыток: "
+                                                         f"{str(r.get('description'))[:200]}")
     return "ok" if ok else f"failed: {r.get('description')}"
+
+
+def channel_catchup():
+    """Called from the 4-hourly cron: re-posts today's or yesterday's channel post if its 20:00 run failed."""
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc) + timedelta(hours=5)
+    for d in (now.strftime("%Y-%m-%d"), (now - timedelta(days=1)).strftime("%Y-%m-%d")):
+        if (kv_get(f"chan_try:{d}") or {}).get("v") and not (kv_get(f"chan_sent:{d}") or {}).get("v"):
+            return f"{d}: " + run_channel(d)
+    return "nothing"
 
 
 # ---------- monetization & growth automation ----------

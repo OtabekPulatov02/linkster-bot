@@ -17,6 +17,10 @@ class handler(BaseHTTPRequestHandler):
                 out["retries"] = core.process_retries()     # "try again" reminders ride the same 4-hourly schedule
             except Exception as e:
                 out["retries"] = repr(e)[:150]
+            try:
+                out["channel"] = core.channel_catchup()     # a channel post that failed at 20:00 goes out here
+            except Exception as e:
+                out["channel"] = repr(e)[:150]
             b = json.dumps(out).encode()
             self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
             self.wfile.write(b); return

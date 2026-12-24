@@ -319,10 +319,14 @@ def fetch_story(url, cookie_path=None, proxy=None):
                         items += _items_from_product(m)["items"]
                     owner = owner or ((media[0].get("user") or {}).get("username") or "")
                     return {"items": items, "caption": "", "owner": owner, "story": True}
+                msg = str(info.get("message") or "")
+                if any(w in msg.lower() for w in ("sorry", "unavailable", "not available", "deleted", "expired")):
+                    # Instagram said plainly that this story is gone (expired or deleted): no point in more lookups
+                    raise IGError("story_gone", f"media {sid}: {msg[:80]}")
                 errs.append(f"media info {'app' if mobile else 'web'}: no items "
-                            f"(status={info.get('status')} msg={str(info.get('message'))[:60]} keys={list(info)[:6]})")
+                            f"(status={info.get('status')} msg={msg[:60]} keys={list(info)[:6]})")
             except IGError as e:
-                if e.key == "story_login":
+                if e.key in ("story_login", "story_gone"):
                     raise
                 errs.append(f"{'app' if mobile else 'web'} {e.detail}")
     if kind == "user":
