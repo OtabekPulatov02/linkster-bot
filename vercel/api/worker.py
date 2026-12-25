@@ -11,6 +11,12 @@ class handler(BaseHTTPRequestHandler):
         if p.get("secret") != core.SECRET:
             self.send_response(403); self.end_headers(); return
         try:
+            if p.get("mode") == "chan_fix":
+                core.kv_set("chan_btn_fixed", "")
+                res = core.chan_fix_buttons()
+                if core.admin_id():
+                    core.tg("sendMessage", chat_id=core.admin_id(), text=f"🧹 Кнопки под старыми постами канала убраны: {res}")
+                return
             if p.get("mode") == "health":
                 core.run_health(notify_ok=bool(p.get("notify_ok")))
             elif p.get("mode") == "inline_yt":

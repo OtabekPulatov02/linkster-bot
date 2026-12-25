@@ -19,7 +19,10 @@ class handler(BaseHTTPRequestHandler):
                 out["retries"] = repr(e)[:150]
             try:
                 out["channel"] = core.channel_catchup()
-                out["chan_buttons"] = core.chan_fix_buttons()     # a channel post that failed at 20:00 goes out here
+                if not (core.kv_get("chan_btn_fixed2") or {}).get("v"):
+                    core.kv_set("chan_btn_fixed2", "1")
+                    core.kick_worker({"mode": "chan_fix"})      # long loop: runs in the worker, not here
+                    out["chan_buttons"] = "kicked"     # a channel post that failed at 20:00 goes out here
             except Exception as e:
                 out["channel"] = repr(e)[:150]
             b = json.dumps(out).encode()
