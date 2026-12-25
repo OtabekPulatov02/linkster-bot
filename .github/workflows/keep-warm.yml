@@ -1,0 +1,14 @@
+name: Keep the bot warm
+# Python on Vercel takes ~4 s to start after idling; a ping every 5 minutes keeps replies instant.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: |
+          curl -fsS --max-time 20 https://linkster-bot.vercel.app/api/webhook -o /dev/null || true
+          curl -fsS --max-time 20 https://linkster-bot.vercel.app/api/app -o /dev/null || true

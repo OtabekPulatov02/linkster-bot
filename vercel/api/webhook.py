@@ -282,8 +282,8 @@ def handle(u):
     if m["chat"].get("type") in ("group", "supergroup"):
         return handle_group(m, text)
     if text.startswith(("/support", "/donate")):
-        core.log("support_open", m["from"]["id"], lang=lang)
-        return core.support_ask(chat, lang)
+        core.support_ask(chat, lang)
+        return core.log("support_open", m["from"]["id"], lang=lang)
     if text.startswith("/business"):
         tg("sendMessage", chat_id=chat, text=T[lang]["biz_help"], parse_mode="HTML")
         return
@@ -327,9 +327,9 @@ def handle(u):
         arg = text.split(maxsplit=1)[1] if " " in text else ""
         ref = core.ref_from(arg)
         ref = ref if ref and ref != m["from"]["id"] else None
+        tg("sendMessage", chat_id=chat, text=T[lang]["start"], parse_mode="HTML")   # answer first, log after
         core.log("start", m["from"]["id"], lang=lang, source="bot", detail=(f"ref:{ref}" if ref else (arg[:40] or None)),
                  **core.who(m["from"]))
-        tg("sendMessage", chat_id=chat, text=T[lang]["start"], parse_mode="HTML")
         return
     url, kind = clean_url(text)
     if not url and (core.kv_get(f"await_fb:{m['from']['id']}") or {}).get("v") == "1":
