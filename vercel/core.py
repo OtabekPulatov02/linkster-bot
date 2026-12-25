@@ -28,7 +28,8 @@ T = {
                   "(Reels, посты, истории, Shorts), и я пришлю файл в <b>MP4</b> или <b>MP3</b>.\n\n"
                   "Лимит Telegram для ботов — 50 МБ: длинные видео сжимаются по качеству.\n"
                   "Я ничего не храню у себя: файл остаётся только в этом чате — перешли его куда нужно.\n\n"
-                  "💡 Добавь меня в группу — буду отвечать видео на ссылки. В любом чате: <code>@linkster_bot ссылка</code>."),
+                  "💡 Добавь меня в группу — буду отвечать видео на ссылки. В любом чате: <code>@linkster_bot ссылка</code>.\n\n"
+                  "📢 Новости бота: @linkster_channel · ⭐ Поддержать бота: /support"),
         "choose": "Что скачать?", "mp4": "🎬 MP4 (видео)", "mp3": "🎵 MP3 (звук)",
         "no_url": "🔗 Пришли ссылку на YouTube или Instagram.",
         "bad_host": "😕 Поддерживаются только ссылки YouTube и Instagram.",
@@ -91,6 +92,14 @@ T = {
                      "я отвечу самим файлом от твоего имени. YouTube — до 50 МБ."),
         "done": "✅ Готово! Если бот пригодился — поделись им с друзьями 🙌",
         "share_btn": "↗️ Поделиться Linkster",
+        "sup_btn": "⭐ Поддержать",
+        "sup_ask": ("⭐ <b>Поддержать Linkster</b>\n\nБот бесплатный, без рекламы и без обязательных подписок — и таким останется. "
+                    "Но серверы и прокси стоят денег. Если бот тебе помогает, можно поддержать его звёздами Telegram: "
+                    "выбери сумму 👇\n\nСпасибо, что ты с нами 💜"),
+        "sup_title": "Поддержка Linkster", "sup_desc": "Добровольная поддержка бота звёздами Telegram. Спасибо! 💜",
+        "sup_thanks": "💜 Спасибо огромное за поддержку! Это реально помогает боту оставаться бесплатным.",
+        "chan_line": "📢 Новости, фишки и обновления бота — в нашем канале @linkster_channel",
+        "chan_btn": "📢 Канал Linkster",
         "share_text": "Скачиваю видео из Instagram и YouTube прямо в Telegram — попробуй:",
         "group_hi": "👋 Привет! Кидайте сюда ссылки на Instagram или YouTube — я отвечу самим видео.",
         "inline_title": "📥 Отправить видео",
@@ -105,7 +114,8 @@ T = {
                   "men uni <b>MP4</b> yoki <b>MP3</b> qilib yuboraman.\n\n"
                   "Telegram botlar uchun limit — 50 MB: uzun videolar sifati pasaytiriladi.\n"
                   "Men hech narsa saqlamayman: fayl faqat shu chatda qoladi — kerakli joyga yuboring.\n\n"
-                  "💡 Meni guruhga qo'shing — havolalarga video bilan javob beraman. Istalgan chatda: <code>@linkster_bot havola</code>."),
+                  "💡 Meni guruhga qo'shing — havolalarga video bilan javob beraman. Istalgan chatda: <code>@linkster_bot havola</code>.\n\n"
+                  "📢 Bot yangiliklari: @linkster_channel · ⭐ Qo'llab-quvvatlash: /support"),
         "choose": "Nimani yuklab olay?", "mp4": "🎬 MP4 (video)", "mp3": "🎵 MP3 (ovoz)",
         "no_url": "🔗 YouTube yoki Instagram havolasini yuboring.",
         "bad_host": "😕 Faqat YouTube va Instagram havolalari qo'llab-quvvatlanadi.",
@@ -167,6 +177,14 @@ T = {
                      "men sizning nomingizdan faylning o'zi bilan javob beraman. YouTube — 50 MB gacha."),
         "done": "✅ Tayyor! Bot foydali bo'lsa — do'stlaringizga ulashing 🙌",
         "share_btn": "↗️ Linkster'ni ulashish",
+        "sup_btn": "⭐ Qo'llab-quvvatlash",
+        "sup_ask": ("⭐ <b>Linkster'ni qo'llab-quvvatlash</b>\n\nBot bepul, reklamasiz va majburiy obunasiz — shunday qoladi ham. "
+                    "Lekin serverlar va proksi pul turadi. Bot sizga foydali bo'lsa, Telegram yulduzlari bilan qo'llab-quvvatlashingiz "
+                    "mumkin: summani tanlang 👇\n\nBiz bilan ekaningiz uchun rahmat 💜"),
+        "sup_title": "Linkster'ni qo'llab-quvvatlash", "sup_desc": "Botni Telegram yulduzlari bilan ixtiyoriy qo'llab-quvvatlash. Rahmat! 💜",
+        "sup_thanks": "💜 Qo'llab-quvvatlaganingiz uchun katta rahmat! Bu botning bepul qolishiga haqiqatan yordam beradi.",
+        "chan_line": "📢 Bot yangiliklari va foydali fishkalar — kanalimizda @linkster_channel",
+        "chan_btn": "📢 Linkster kanali",
         "share_text": "Instagram va YouTube videolarini to'g'ridan-to'g'ri Telegramga yuklayman — sinab ko'ring:",
         "group_hi": "👋 Salom! Bu yerga Instagram yoki YouTube havolalarini tashlang — men videoning o'zi bilan javob beraman.",
         "inline_title": "📥 Videoni yuborish",
@@ -680,7 +698,36 @@ def share_photo_id():
 def share_kb(lang, uid):
     """'Share' opens the chat picker and sends a designed card (inline result 'share'), not a bare link."""
     tx = T.get(lang, T["ru"])
-    return {"inline_keyboard": [[{"text": tx["share_btn"], "switch_inline_query": "share"}]]}
+    return {"inline_keyboard": [[{"text": tx["share_btn"], "switch_inline_query": "share"},
+                                 {"text": tx["sup_btn"], "callback_data": "sup"}]]}
+
+
+SUP_AMOUNTS = (10, 25, 50, 100, 250)
+
+
+def support_kb():
+    return {"inline_keyboard": [[{"text": f"⭐ {a}", "callback_data": f"sup:{a}"} for a in SUP_AMOUNTS[:3]],
+                                [{"text": f"⭐ {a}", "callback_data": f"sup:{a}"} for a in SUP_AMOUNTS[3:]]]}
+
+
+def support_ask(chat_id, lang):
+    tg("sendMessage", chat_id=chat_id, text=T.get(lang, T["ru"])["sup_ask"], parse_mode="HTML", reply_markup=support_kb())
+
+
+def support_invoice(chat_id, lang, amount):
+    """Telegram Stars invoice (currency XTR, no payment provider). Stars land on the bot's balance."""
+    tx = T.get(lang, T["ru"])
+    return tg("sendInvoice", chat_id=chat_id, title=tx["sup_title"], description=tx["sup_desc"],
+              payload=f"sup:{amount}", currency="XTR", prices=[{"label": tx["sup_title"], "amount": amount}])
+
+
+def chan_promo_due(uid):
+    """Our own channel is mentioned under the 4th successful download, then under every 15th (never required)."""
+    try:
+        n = int((kv_get(f"okc:{uid}") or {}).get("v") or 0) + 1
+    except Exception:
+        return False
+    return n == 4 or (n > 4 and n % 15 == 0)
 
 
 def admin_id():
@@ -1142,6 +1189,10 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         """The status message becomes a short 'done' note with a share button (growth loop),
         plus the sponsor line when an ad is running."""
         body, kb = tx["done"], share_kb(lang, chat_id)
+        if source == "bot" and chan_promo_due(chat_id):
+            body += f"\n\n{tx['chan_line']}"
+            kb = {"inline_keyboard": kb["inline_keyboard"] + [[{"text": tx["chan_btn"],
+                                                                 "url": f"https://t.me/{CHANNEL.lstrip('@')}"}]]}
         ad = ad_for(chat_id) if source == "bot" else None
         if ad:
             body += f"\n\n📢 {ad['text']}"
@@ -1448,7 +1499,7 @@ IG_COOKIES_NEEDED = ("📸 <b>Для историй Instagram нужна сес�
 
 
 UPDATES = ["message", "callback_query", "business_connection", "business_message", "inline_query",
-           "chosen_inline_result"]
+           "chosen_inline_result", "pre_checkout_query"]
 
 PROFILE = {
     "": ("Скачать видео из Instagram и YouTube в Telegram: Reels, посты, фото, истории, Shorts. MP4 и MP3.",
@@ -1456,19 +1507,19 @@ PROFILE = {
          "• Reels, посты, карусели, истории, Shorts и видео YouTube\n• MP4 или MP3 одним нажатием\n"
          "• Работает в группах и в любом чате: @linkster_bot <ссылка>\n"
          "• Telegram Premium: отвечает видео в твоих личных чатах (/business)\n\nПросто пришли ссылку 👇",
-         [("start", "Как пользоваться"), ("business", "Автозагрузка в личных чатах (Premium)"), ("advertise", "Реклама в боте")]),
+         [("start", "Как пользоваться"), ("business", "Автозагрузка в личных чатах (Premium)"), ("support", "Поддержать бота звёздами ⭐"), ("advertise", "Реклама в боте")]),
     "uz": ("Instagram va YouTube videolarini Telegramga yuklash: Reels, post, rasm, hikoya, Shorts. MP4 va MP3.",
            "📥 Linkster — Instagram va YouTube video va musiqalarini to'g'ridan-to'g'ri Telegramga yuklang.\n\n"
            "• Reels, postlar, karusellar, hikoyalar, Shorts va YouTube videolari\n• Bir bosishda MP4 yoki MP3\n"
            "• Guruhlarda va istalgan chatda ishlaydi: @linkster_bot <havola>\n"
            "• Telegram Premium: shaxsiy chatlarda video bilan javob beradi (/business)\n\nShunchaki havola yuboring 👇",
-           [("start", "Qanday foydalanish"), ("business", "Shaxsiy chatlarda avto-yuklash (Premium)"), ("advertise", "Botda reklama")]),
+           [("start", "Qanday foydalanish"), ("business", "Shaxsiy chatlarda avto-yuklash (Premium)"), ("support", "Botni qo'llab-quvvatlash ⭐"), ("advertise", "Botda reklama")]),
     "en": ("Download Instagram and YouTube videos in Telegram: Reels, posts, photos, stories, Shorts. MP4 & MP3.",
            "📥 Linkster — download videos and music from Instagram and YouTube right in Telegram.\n\n"
            "• Reels, posts, carousels, stories, Shorts and YouTube videos\n• MP4 or MP3 in one tap\n"
            "• Works in groups and in any chat: @linkster_bot <link>\n"
            "• Telegram Premium: replies with the video in your private chats (/business)\n\nJust send a link 👇",
-           [("start", "How to use"), ("business", "Auto-download in private chats (Premium)"), ("advertise", "Advertise in the bot")]),
+           [("start", "How to use"), ("business", "Auto-download in private chats (Premium)"), ("support", "Support the bot with Stars ⭐"), ("advertise", "Advertise in the bot")]),
 }
 
 
@@ -1585,6 +1636,24 @@ CHANNEL = os.environ.get("CHANNEL_ID") or "@linkster_channel"
 BOT_BTN = {"inline_keyboard": [[{"text": "📥 Открыть бота", "url": f"https://t.me/{BOT_USERNAME}"}]]}
 
 
+def chan_text(t):
+    """No inline keyboard on channel posts: a button under a post hides its comments bar. The bot link goes in the text."""
+    return t if "linkster_bot" in t else f"{t}\n\n📥 @linkster_bot"
+
+
+def chan_fix_buttons():
+    """One-off: strip the old 'Open bot' buttons from posts already in the channel, so comments show again."""
+    if (kv_get("chan_btn_fixed") or {}).get("v"):
+        return "already"
+    kv_set("chan_btn_fixed", "1")
+    fixed = 0
+    for mid in range(1, 120):
+        r = tg("editMessageReplyMarkup", chat_id=CHANNEL, message_id=mid, reply_markup={"inline_keyboard": []})
+        fixed += bool(r.get("ok"))
+        time.sleep(0.04)
+    return f"fixed {fixed}"
+
+
 def run_channel(date=None, force=False):
     from datetime import datetime, timedelta, timezone
     if not force and (kv_get("channel_enabled") or {}).get("v") != "1":
@@ -1598,14 +1667,14 @@ def run_channel(date=None, force=False):
     kv_set(f"chan_sent:{date}", str(time.time()))
     base = f"https://{os.environ.get('VERCEL_PROJECT_PRODUCTION_URL') or 'linkster-bot.vercel.app'}"
     if post["kind"] == "video":
-        r = tg("sendVideo", chat_id=CHANNEL, video=f"{base}/{post['video']}", caption=post["ru"], parse_mode="HTML",
-               supports_streaming=True, reply_markup=BOT_BTN)
+        r = tg("sendVideo", chat_id=CHANNEL, video=f"{base}/{post['video']}", caption=chan_text(post["ru"]),
+               parse_mode="HTML", supports_streaming=True)
     elif post["kind"] == "poll":
         r = tg("sendPoll", chat_id=CHANNEL, question=post["question"], options=[{"text": o} for o in post["options"]],
                is_anonymous=True)
     else:
-        r = tg("sendMessage", chat_id=CHANNEL, text=post["ru"], parse_mode="HTML", disable_web_page_preview=True,
-               reply_markup=BOT_BTN)
+        r = tg("sendMessage", chat_id=CHANNEL, text=chan_text(post["ru"]), parse_mode="HTML",
+               disable_web_page_preview=True)
     ok = bool(r.get("ok"))
     log("channel", admin_id(), detail=f"{date} {post['kind']}: {'ok' if ok else str(r.get('description'))[:150]}")
     if not ok:

@@ -192,11 +192,23 @@ def handle(u):
             core.kick_worker({"mode": "inline_yt", "inline_id": iid, "vid": rid[3:], "lang": lang_of(cr.get("from") or {}),
                               "uid": (cr.get("from") or {}).get("id")})
         return
+    if "pre_checkout_query" in u:          # Stars donation: always accept, there is nothing to reserve
+        pq = u["pre_checkout_query"]
+        ok = str(pq.get("invoice_payload", "")).startswith("sup:") and pq.get("currency") == "XTR"
+        return tg("answerPreCheckoutQuery", pre_checkout_query_id=pq["id"], ok=ok,
+                  **({} if ok else {"error_message": "Unknown payment"}))
     if "callback_query" in u:
         cq = u["callback_query"]
         msg = cq.get("message") or {}
         lang = lang_of(cq["from"])
         data = cq.get("data", "")
+        if data == "sup":
+            tg("answerCallbackQuery", callback_query_id=cq["id"])
+            core.log("support_open", cq["from"]["id"], lang=lang)
+            return core.support_ask(cq["from"]["id"], lang)
+        if data.startswith("sup:") and data[4:].isdigit() and int(data[4:]) in core.SUP_AMOUNTS:
+            tg("answerCallbackQuery", callback_query_id=cq["id"])
+            return core.support_invoice(cq["from"]["id"], lang, int(data[4:]))
         if data.startswith("rate:") and data[5:].isdigit():
             k, uid = int(data[5:]), cq["from"]["id"]
             core.log("rating", uid, lang=lang, detail=str(k))
@@ -255,9 +267,23 @@ def handle(u):
     doc = m.get("document")
     if doc and m["from"]["id"] == core.admin_id() and m["chat"]["type"] == "private":
         return handle_cookie_upload(m, doc)
+    sp = m.get("successful_payment")
+    if sp:
+        stars = sp.get("total_amount")
+        core.log("donation", m["from"]["id"], lang=lang, detail=f"{stars} XTR {sp.get('telegram_payment_charge_id', '')}"[:200],
+                 **core.who(m["from"]))
+        tg("sendMessage", chat_id=chat, text=T[lang]["sup_thanks"])
+        if core.admin_id():
+            fu = m["from"]
+            tg("sendMessage", chat_id=core.admin_id(), text=f"⭐ Донат {stars} звёзд от {fu.get('first_name', '')} "
+               f"@{fu.get('username') or '—'} (id {fu['id']})")
+        return
     text = m.get("text") or m.get("caption") or ""
     if m["chat"].get("type") in ("group", "supergroup"):
         return handle_group(m, text)
+    if text.startswith(("/support", "/donate")):
+        core.log("support_open", m["from"]["id"], lang=lang)
+        return core.support_ask(chat, lang)
     if text.startswith("/business"):
         tg("sendMessage", chat_id=chat, text=T[lang]["biz_help"], parse_mode="HTML")
         return

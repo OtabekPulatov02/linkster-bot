@@ -18,7 +18,8 @@ class handler(BaseHTTPRequestHandler):
             except Exception as e:
                 out["retries"] = repr(e)[:150]
             try:
-                out["channel"] = core.channel_catchup()     # a channel post that failed at 20:00 goes out here
+                out["channel"] = core.channel_catchup()
+                out["chan_buttons"] = core.chan_fix_buttons()     # a channel post that failed at 20:00 goes out here
             except Exception as e:
                 out["channel"] = repr(e)[:150]
             b = json.dumps(out).encode()
