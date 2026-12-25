@@ -100,6 +100,7 @@ T = {
         "sup_thanks": "💜 Спасибо огромное за поддержку! Это реально помогает боту оставаться бесплатным.",
         "chan_line": "📢 Новости, фишки и обновления бота — в нашем канале @linkster_channel",
         "chan_btn": "📢 Канал Linkster",
+        "sup_line": "⭐ Бот бесплатный и без рекламы. Нравится — поддержи звёздами 👇",
         "share_text": "Скачиваю видео из Instagram и YouTube прямо в Telegram — попробуй:",
         "group_hi": "👋 Привет! Кидайте сюда ссылки на Instagram или YouTube — я отвечу самим видео.",
         "inline_title": "📥 Отправить видео",
@@ -185,6 +186,7 @@ T = {
         "sup_thanks": "💜 Qo'llab-quvvatlaganingiz uchun katta rahmat! Bu botning bepul qolishiga haqiqatan yordam beradi.",
         "chan_line": "📢 Bot yangiliklari va foydali fishkalar — kanalimizda @linkster_channel",
         "chan_btn": "📢 Linkster kanali",
+        "sup_line": "⭐ Bot bepul va reklamasiz. Yoqsa — yulduzlar bilan qo'llab-quvvatlang 👇",
         "share_text": "Instagram va YouTube videolarini to'g'ridan-to'g'ri Telegramga yuklayman — sinab ko'ring:",
         "group_hi": "👋 Salom! Bu yerga Instagram yoki YouTube havolalarini tashlang — men videoning o'zi bilan javob beraman.",
         "inline_title": "📥 Videoni yuborish",
@@ -196,6 +198,121 @@ T = {
         "credit": "@linkster_bot yordamida yuklab olindi",
     },
 }
+
+# Short versions (Dec 2026): same meaning, fewer words.
+T["ru"].update({
+    "start": ("👋 <b>Привет!</b> Пришли ссылку из <b>YouTube</b> или <b>Instagram</b> (Reels, посты, истории, Shorts) — "
+              "верну <b>MP4</b> или <b>MP3</b>.\n\n"
+              "• Лимит Telegram — 50 МБ, длинные видео сжимаю\n"
+              "• Ничего не храню: файл есть только в этом чате\n"
+              "• Работаю в группах и в любом чате: <code>@linkster_bot ссылка</code>\n\n"
+              "📢 Новости: @linkster_channel · ⭐ Поддержать: /support"),
+    "bad_host": "😕 Только ссылки YouTube и Instagram.",
+    "too_long": "⛔ Видео длиннее {m} мин — для бота слишком большое. Попробуй MP3.",
+    "too_big": "⛔ Даже в минимальном качестве больше 50 МБ. Попробуй MP3.",
+    "private": "🔒 Видео приватное или удалено.",
+    "no_video": "📷 Тут только фото. Пришли ссылку на Reels или пост с видео.",
+    "age": "🔞 Видео 18+: YouTube отдаёт его только взрослым аккаунтам. Скачать нельзя.",
+    "geo": "🌍 Видео закрыто в стране сервера бота. Скачать нельзя.",
+    "login": "🔐 {svc} не отдал видео без входа. Обычно временно — попробуй через 10–15 мин.",
+    "blocked": "🚧 Сервис временно блокирует загрузку. Попробуй через пару минут.",
+    "timeout": "⏱ Не успел. Попробуй MP3 или видео покороче.",
+    "fail": "❌ Не получилось. Проверь ссылку и попробуй ещё раз.",
+    "tg_timeout": "⏳ Telegram долго принимает файл. Не придёт за пару минут — пришли ссылку ещё раз.",
+    "fallback_mp3": "📦 Видео больше 50 МБ (лимит Telegram) — присылаю звук в MP3.",
+    "photo_only_mp3": "🖼 Тут нет звука, только фото. Присылаю фото.",
+    "skipped": "⚠️ {n} файл(ов) больше 50 МБ — Telegram не даёт ботам их отправить.",
+    "ig_audio": "🎵 Это страница звука, а не видео. Открой сам Reels → «Поделиться» → «Копировать ссылку».",
+    "ig_restricted": "🔞 Instagram показывает этот пост только после входа (возраст, аудитория или закрытый аккаунт). Скачать нельзя.",
+    "promo_off": "🔕 Больше не пришлю новости. Вернуть: /news",
+    "promo_on": "🔔 Новости снова включены.",
+    "nudge_group": "👥 <b>Совет:</b> добавь меня в группу — буду отвечать на ссылки самим видео.",
+    "advertise": ("📢 <b>Реклама в Linkster</b>\n\n{users} пользователей · {active30} активных и {dl30} скачиваний за 30 дней.\n\n"
+                  "• строка спонсора после скачивания\n• пост в рассылке\n• пост в @linkster_channel\n\nСвязь: @otabekpulatov"),
+    "share_card": ("📥 <b>Linkster</b> — видео из Instagram и YouTube в Telegram\n\n"
+                   "• Reels, Shorts, сторис, фото\n• MP4 или MP3 в один тап\n• В личке, группах и любом чате\n\nПросто пришли ссылку 👇"),
+    "rate_q": "🙌 Как тебе бот?",
+    "rate_hi": "Спасибо! ❤️ Поделись ботом с другом — это очень помогает.",
+    "rate_lo": "Спасибо за честность. Напиши одним сообщением, что улучшить — прочитаю лично.",
+    "retry_msg": "🔁 Недавно не получилось скачать:\n{url}\n\nСейчас должно сработать — нажми.",
+    "no_audio": "🔇 В видео нет звука — MP3 не из чего. Выбери MP4.",
+    "ig_profile": "👤 Это профиль, а не пост. Открой пост или Reels → «Поделиться» → «Копировать ссылку».",
+    "biz_on": ("✅ <b>Автозагрузка включена.</b>\n\nНа ссылки Instagram и YouTube в личных чатах (твои и собеседника) "
+               "отвечу файлом от твоего имени.\n\nВыключить: Настройки → Telegram для бизнеса → Чат-боты."),
+    "biz_noreply": "⚠️ Нет права отвечать. Настройки → Telegram для бизнеса → Чат-боты → @linkster_bot → включи «Отвечать на сообщения».",
+    "biz_off": "⏸ Автозагрузка выключена.",
+    "biz_fail": "⚠️ Не получилось отправить файл в личный чат:\n{url}\n\n{reason}",
+    "biz_help": ("🤖 <b>Автозагрузка в личных чатах</b> (нужен Premium)\n\n"
+                 "1. Настройки → Telegram для бизнеса → Чат-боты\n2. Введи @linkster_bot, разреши «Отвечать на сообщения»\n"
+                 "3. Выбери чаты\n\nНа каждую ссылку Instagram или YouTube отвечу файлом от твоего имени. YouTube — до 50 МБ."),
+    "done": "✅ Готово!",
+    "sup_ask": ("⭐ <b>Поддержать Linkster</b>\n\nБот бесплатный, без рекламы и подписок — и таким останется. "
+                "Но серверы стоят денег. Помогает бот — поддержи звёздами 👇"),
+    "sup_desc": "Добровольная поддержка бота звёздами. Спасибо! 💜",
+    "sup_thanks": "💜 Спасибо! Это помогает боту оставаться бесплатным.",
+    "chan_line": "📢 Новости и фишки бота — @linkster_channel",
+    "sup_line": "⭐ Бот бесплатный. Нравится — поддержи звёздами 👇",
+    "share_text": "Качаю видео из Instagram и YouTube прямо в Telegram — попробуй:",
+    "group_hi": "👋 Кидайте ссылки Instagram или YouTube — отвечу самим видео.",
+    "story_gone": "⌛ История не найдена: старше 24 ч, удалена или ссылка неверная. Свежие — по ссылке instagram.com/stories/<ник>/",
+    "story_login": "🔐 Истории сейчас не качаются: Instagram отдаёт их только после входа. Посты и Reels работают.",
+})
+T["uz"].update({
+    "start": ("👋 <b>Salom!</b> <b>YouTube</b> yoki <b>Instagram</b> (Reels, post, hikoya, Shorts) havolasini yuboring — "
+              "<b>MP4</b> yoki <b>MP3</b> qaytaraman.\n\n"
+              "• Telegram limiti — 50 MB, uzun videolarni siqaman\n"
+              "• Hech narsa saqlamayman: fayl faqat shu chatda\n"
+              "• Guruhlarda va istalgan chatda: <code>@linkster_bot havola</code>\n\n"
+              "📢 Yangiliklar: @linkster_channel · ⭐ Qo'llab-quvvatlash: /support"),
+    "bad_host": "😕 Faqat YouTube va Instagram havolalari.",
+    "too_long": "⛔ Video {m} daqiqadan uzun. MP3 ni sinang.",
+    "too_big": "⛔ Eng past sifatda ham 50 MB dan katta. MP3 ni sinang.",
+    "no_video": "📷 Bu yerda faqat rasm. Reels yoki videoli post havolasini yuboring.",
+    "age": "🔞 Video 18+: YouTube uni faqat kattalar akkauntiga beradi. Yuklab bo'lmaydi.",
+    "geo": "🌍 Video bot serveri mamlakatida yopiq. Yuklab bo'lmaydi.",
+    "login": "🔐 {svc} videoni kirishsiz bermadi. Odatda vaqtinchalik — 10–15 daqiqadan so'ng urining.",
+    "blocked": "🚧 Xizmat yuklashni vaqtincha bloklayapti. Bir-ikki daqiqadan so'ng urining.",
+    "timeout": "⏱ Ulgurmadim. MP3 yoki qisqaroq videoni sinang.",
+    "fail": "❌ Bo'lmadi. Havolani tekshirib, qayta urining.",
+    "tg_timeout": "⏳ Telegram faylni uzoq qabul qilyapti. Bir-ikki daqiqada kelmasa, havolani qayta yuboring.",
+    "fallback_mp3": "📦 Video 50 MB dan katta (Telegram limiti) — ovozni MP3 da yuboraman.",
+    "photo_only_mp3": "🖼 Ovoz yo'q, faqat rasm. Rasmlarni yuboraman.",
+    "skipped": "⚠️ {n} ta fayl 50 MB dan katta — Telegram botlarga yuborishga ruxsat bermaydi.",
+    "ig_audio": "🎵 Bu video emas, ovoz sahifasi. Reels'ni oching → «Ulashish» → «Havolani nusxalash».",
+    "ig_restricted": "🔞 Instagram bu postni faqat kirgandan keyin ko'rsatadi (yosh, auditoriya yoki yopiq akkaunt). Yuklab bo'lmaydi.",
+    "promo_off": "🔕 Boshqa yangilik yubormayman. Qaytarish: /news",
+    "promo_on": "🔔 Yangiliklar yana yoqildi.",
+    "nudge_group": "👥 <b>Maslahat:</b> meni guruhga qo'shing — havolalarga videoning o'zi bilan javob beraman.",
+    "advertise": ("📢 <b>Linkster'da reklama</b>\n\n{users} foydalanuvchi · 30 kunda {active30} faol va {dl30} yuklab olish.\n\n"
+                  "• yuklab olgandan keyin homiy qatori\n• xabarnoma\n• @linkster_channel'da post\n\nAloqa: @otabekpulatov"),
+    "share_card": ("📥 <b>Linkster</b> — Instagram va YouTube videolari Telegramda\n\n"
+                   "• Reels, Shorts, storis, rasm\n• Bir bosishda MP4 yoki MP3\n• Lichka, guruh va istalgan chatda\n\nHavola yuboring 👇"),
+    "rate_q": "🙌 Bot sizga qanday?",
+    "rate_hi": "Rahmat! ❤️ Botni do'stingizga ulashing — bu juda yordam beradi.",
+    "rate_lo": "Rahmat. Nimani yaxshilash kerakligini bitta xabarda yozing — o'zim o'qiyman.",
+    "retry_msg": "🔁 Yaqinda yuklab bo'lmagan edi:\n{url}\n\nHozir chiqishi kerak — bosing.",
+    "no_audio": "🔇 Videoda ovoz yo'q — MP3 bo'lmaydi. MP4 ni tanlang.",
+    "ig_profile": "👤 Bu profil, post emas. Post yoki Reels'ni oching → «Ulashish» → «Havolani nusxalash».",
+    "biz_on": ("✅ <b>Avto-yuklash yoqildi.</b>\n\nShaxsiy chatlardagi Instagram va YouTube havolalariga (sizniki va suhbatdoshniki) "
+               "nomingizdan fayl bilan javob beraman.\n\nO'chirish: Sozlamalar → Telegram Business → Chat-botlar."),
+    "biz_noreply": "⚠️ Javob berish huquqi yo'q. Sozlamalar → Telegram Business → Chat-botlar → @linkster_bot → «Xabarlarga javob berish» ni yoqing.",
+    "biz_fail": "⚠️ Shaxsiy chatga fayl yuborib bo'lmadi:\n{url}\n\n{reason}",
+    "biz_help": ("🤖 <b>Shaxsiy chatlarda avto-yuklash</b> (Premium kerak)\n\n"
+                 "1. Sozlamalar → Telegram Business → Chat-botlar\n2. @linkster_bot ni kiriting, «Xabarlarga javob berish» ga ruxsat bering\n"
+                 "3. Chatlarni tanlang\n\nHar bir Instagram yoki YouTube havolasiga nomingizdan fayl bilan javob beraman. YouTube — 50 MB gacha."),
+    "done": "✅ Tayyor!",
+    "sup_ask": ("⭐ <b>Linkster'ni qo'llab-quvvatlash</b>\n\nBot bepul, reklamasiz va obunasiz — shunday qoladi. "
+                "Lekin serverlar pul turadi. Foydali bo'lsa — yulduzlar bilan qo'llab-quvvatlang 👇"),
+    "sup_desc": "Botni yulduzlar bilan ixtiyoriy qo'llab-quvvatlash. Rahmat! 💜",
+    "sup_thanks": "💜 Rahmat! Bu botning bepul qolishiga yordam beradi.",
+    "chan_line": "📢 Bot yangiliklari va fishkalari — @linkster_channel",
+    "sup_line": "⭐ Bot bepul. Yoqsa — yulduzlar bilan qo'llab-quvvatlang 👇",
+    "share_text": "Instagram va YouTube videolarini Telegramga yuklayman — sinab ko'ring:",
+    "group_hi": "👋 Instagram yoki YouTube havolalarini tashlang — videoning o'zi bilan javob beraman.",
+    "story_gone": "⌛ Hikoya topilmadi: 24 soatdan eski, o'chirilgan yoki havola noto'g'ri. Yangilari — instagram.com/stories/<nik>/ orqali",
+    "story_login": "🔐 Hikoyalar hozir yuklanmaydi: Instagram ularni faqat kirgandan keyin beradi. Post va Reels ishlaydi.",
+})
+
 
 
 def lang_of(user: dict) -> str:
@@ -721,6 +838,20 @@ def support_invoice(chat_id, lang, amount):
               payload=f"sup:{amount}", currency="XTR", prices=[{"label": tx["sup_title"], "amount": amount}])
 
 
+def support_due(uid):
+    """The 'support us' line goes under a download at most once every 3 days, from the 2nd download on."""
+    try:
+        if int((kv_get(f"okc:{uid}") or {}).get("v") or 0) < 1:
+            return False
+        last = float((kv_get(f"sup_last:{uid}") or {}).get("v") or 0)
+        if time.time() - last < 3 * 86400:
+            return False
+        kv_set(f"sup_last:{uid}", str(time.time()))
+        return True
+    except Exception:
+        return False
+
+
 def chan_promo_due(uid):
     """Our own channel is mentioned under the 4th successful download, then under every 15th (never required)."""
     try:
@@ -1186,22 +1317,22 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             retry_enqueue(chat_id, url, fmt, lang, err)
 
     def done():
-        """The status message becomes a short 'done' note with a share button (growth loop),
-        plus the sponsor line when an ad is running."""
+        """After the media: the status message goes away and a short 'done' note with Share / Support buttons
+        arrives below the file (growth loop). Every 3 days it also asks for support; sponsor line when an ad runs."""
         body, kb = tx["done"], share_kb(lang, chat_id)
         if source == "bot" and chan_promo_due(chat_id):
             body += f"\n\n{tx['chan_line']}"
             kb = {"inline_keyboard": kb["inline_keyboard"] + [[{"text": tx["chan_btn"],
                                                                  "url": f"https://t.me/{CHANNEL.lstrip('@')}"}]]}
+        elif source == "bot" and support_due(chat_id):
+            body += f"\n\n{tx['sup_line']}"
         ad = ad_for(chat_id) if source == "bot" else None
         if ad:
             body += f"\n\n📢 {ad['text']}"
             kb = {"inline_keyboard": kb["inline_keyboard"] + [[{"text": ad["btn"], "url": ad["link"]}]]}
-        r = tg("editMessageText", chat_id=chat_id, message_id=msg_id, text=body, reply_markup=kb,
-               disable_web_page_preview=True)
-        if not r.get("ok"):
-            tg("deleteMessage", chat_id=chat_id, message_id=msg_id)
-        elif ad:
+        tg("deleteMessage", chat_id=chat_id, message_id=msg_id)
+        r = tg("sendMessage", chat_id=chat_id, text=body, reply_markup=kb, disable_web_page_preview=True)
+        if r.get("ok") and ad:
             log("ad_view", chat_id, detail=ad["id"])
         if source == "bot":
             growth_nudge(chat_id, lang)
