@@ -313,10 +313,97 @@ T["uz"].update({
     "story_login": "🔐 Hikoyalar hozir yuklanmaydi: Instagram ularni faqat kirgandan keyin beradi. Post va Reels ishlaydi.",
 })
 
+# English: for everyone whose Telegram language is not Russian-family or Uzbek.
+T["en"] = {
+    "start": ("👋 <b>Hi!</b> Send a link from <b>YouTube</b> or <b>Instagram</b> (Reels, posts, stories, Shorts) — "
+              "I'll send back <b>MP4</b> or <b>MP3</b>.\n\n"
+              "• Telegram's bot limit is 50 MB, long videos get compressed\n"
+              "• I store nothing: the file lives only in this chat\n"
+              "• Works in groups and any chat: <code>@linkster_bot link</code>\n\n"
+              "📢 News: @linkster_channel · ⭐ Support: /support"),
+    "choose": "What to download?", "mp4": "🎬 MP4 (video)", "mp3": "🎵 MP3 (audio)",
+    "no_url": "🔗 Send a YouTube or Instagram link.",
+    "bad_host": "😕 Only YouTube and Instagram links.",
+    "expired": "⌛ Link not found, send it again.",
+    "queue": "⏳ In queue…", "checking": "🔎 Checking the link…", "download": "⬇️ Downloading…",
+    "retry": "🔁 Trying another way…", "upload": "📤 Sending…",
+    "too_long": "⛔ Video is longer than {m} min — too big for a bot. Try MP3.",
+    "too_big": "⛔ Over 50 MB even at the lowest quality. Try MP3.",
+    "live": "⛔ Live streams aren't supported.",
+    "private": "🔒 The video is private or deleted.",
+    "no_video": "📷 Photos only here. Send a Reels or video post link.",
+    "age": "🔞 18+ video: YouTube gives it only to adult accounts. Can't download.",
+    "geo": "🌍 The video is blocked in the bot server's country. Can't download.",
+    "login": "🔐 {svc} wouldn't give the video without login. Usually temporary — try in 10–15 min.",
+    "blocked": "🚧 The service is blocking downloads for now. Try in a couple of minutes.",
+    "timeout": "⏱ Ran out of time. Try MP3 or a shorter video.",
+    "fail": "❌ Didn't work. Check the link and try again.",
+    "credit": "Downloaded with @linkster_bot",
+    "tg_timeout": "⏳ Telegram is slow to accept the file. If it doesn't arrive in a couple of minutes, send the link again.",
+    "fallback_mp3": "📦 Video is over 50 MB (Telegram's limit) — sending the audio as MP3.",
+    "photo_only_mp3": "🖼 No audio here, only photos. Sending the photos.",
+    "skipped": "⚠️ {n} file(s) over 50 MB — Telegram doesn't let bots send them.",
+    "ig_audio": "🎵 That's an audio page, not a video. Open the Reels itself → Share → Copy link.",
+    "ig_restricted": "🔞 Instagram shows this post only to logged-in users (age, audience or private account). Can't download.",
+    "promo_share": "📤 Share the bot", "promo_off_btn": "🔕 No more news",
+    "promo_off": "🔕 No more news from me. Turn back on: /news",
+    "promo_on": "🔔 News is back on.",
+    "nudge_group": "👥 <b>Tip:</b> add me to a group — I'll reply to links with the video itself.",
+    "nudge_group_btn": "➕ Add to a group",
+    "advertise": ("📢 <b>Advertise in Linkster</b>\n\n{users} users · {active30} active and {dl30} downloads in 30 days.\n\n"
+                  "• sponsor line after downloads\n• broadcast post\n• post in @linkster_channel\n\nContact: @otabekpulatov"),
+    "share_card": ("📥 <b>Linkster</b> — Instagram and YouTube videos in Telegram\n\n"
+                   "• Reels, Shorts, stories, photos\n• MP4 or MP3 in one tap\n• In DMs, groups and any chat\n\nJust send a link 👇"),
+    "share_card_title": "Send the Linkster card", "share_card_desc": "A neat invite with a button",
+    "share_open": "📥 Open Linkster",
+    "rate_q": "🙌 How do you like the bot?",
+    "rate_hi": "Thanks! ❤️ Share the bot with a friend — it helps a lot.",
+    "rate_lo": "Thanks for being honest. Tell me in one message what to improve — I read it myself.",
+    "fb_thanks": "Thanks, passed it to the developer 🙏",
+    "retry_msg": "🔁 A download failed recently:\n{url}\n\nIt should work now — tap.",
+    "retry_btn": "🔄 Download again",
+    "iy_title": "▶️ Send a YouTube video", "iy_desc": "Appears in the chat in a few seconds",
+    "iy_wait": "⏳ Loading the YouTube video…", "iy_btn": "⏳ Loading… (tap if slow)",
+    "no_audio": "🔇 The video has no sound — nothing to make MP3 from. Choose MP4.",
+    "ig_profile": "👤 That's a profile, not a post. Open the post or Reels → Share → Copy link.",
+    "biz_on": ("✅ <b>Auto-download is on.</b>\n\nI'll answer Instagram and YouTube links in your private chats (yours and the other person's) "
+               "with the file, on your behalf.\n\nTurn off: Settings → Telegram Business → Chatbots."),
+    "biz_noreply": "⚠️ No permission to reply. Settings → Telegram Business → Chatbots → @linkster_bot → enable “Reply to messages”.",
+    "biz_off": "⏸ Auto-download is off.",
+    "biz_fail": "⚠️ Couldn't send the file to the private chat:\n{url}\n\n{reason}",
+    "biz_help": ("🤖 <b>Auto-download in private chats</b> (needs Premium)\n\n"
+                 "1. Settings → Telegram Business → Chatbots\n2. Enter @linkster_bot, allow “Reply to messages”\n"
+                 "3. Pick the chats\n\nI'll answer every Instagram or YouTube link with the file, on your behalf. YouTube — up to 50 MB."),
+    "done": "✅ Done!",
+    "share_btn": "↗️ Share Linkster", "sup_btn": "⭐ Support",
+    "sup_ask": ("⭐ <b>Support Linkster</b>\n\nThe bot is free, with no ads or subscriptions — and it'll stay that way. "
+                "But servers cost money. If it helps you, support it with Stars 👇"),
+    "sup_title": "Support Linkster", "sup_desc": "Voluntary support with Telegram Stars. Thank you! 💜",
+    "sup_thanks": "💜 Thank you! This keeps the bot free.",
+    "chan_line": "📢 Bot news and tips — @linkster_channel", "chan_btn": "📢 Linkster channel",
+    "sup_line": "⭐ The bot is free. Like it? Support with Stars 👇",
+    "share_text": "I download Instagram and YouTube videos right in Telegram — try it:",
+    "group_hi": "👋 Drop Instagram or YouTube links here — I'll reply with the video itself.",
+    "inline_title": "📥 Send video", "inline_yt": "YouTube inline doesn't work yet — open the bot",
+    "inline_help": "Paste an Instagram link after @linkster_bot", "inline_open": "Open Linkster",
+    "story_gone": "⌛ Story not found: older than 24 h, deleted, or a wrong link. Fresh ones — via instagram.com/stories/<username>/",
+    "story_login": "🔐 Stories can't be downloaded right now: Instagram shows them only after login. Posts and Reels work.",
+}
+
+
+
+RU_FAMILY = ("ru", "uk", "be", "kk", "ky", "tg", "tk", "az", "hy", "ka")
 
 
 def lang_of(user: dict) -> str:
-    return "uz" if (user.get("language_code") or "").startswith("uz") else "ru"
+    """Telegram app language: Uzbek -> uz; Russian and the post-Soviet languages (read Russian) or unknown -> ru;
+    anything else -> en."""
+    code = (user.get("language_code") or "").lower()
+    if code.startswith("uz"):
+        return "uz"
+    if not code or code.split("-")[0] in RU_FAMILY:
+        return "ru"
+    return "en"
 
 
 def clean_url(text):
@@ -1743,11 +1830,11 @@ def run_promo(date=None, only=None, force=False):
     off, blocked = _kv_set_of("promo_off"), _kv_set_of("promo_blocked")
     sent, skipped, failed, retry, reasons = 0, 0, 0, [], []
     for t in targets:
-        uid, lang = int(t["id"]), ("uz" if t.get("lang") == "uz" else "ru")
+        uid, lang = int(t["id"]), (t.get("lang") if t.get("lang") in ("uz", "en") else "ru")
         if not only and uid in blocked:
             skipped += 1
             continue
-        r = tg("sendMessage", chat_id=uid, text=entry[lang], parse_mode="HTML", disable_web_page_preview=True,
+        r = tg("sendMessage", chat_id=uid, text=entry.get(lang) or entry["ru"], parse_mode="HTML", disable_web_page_preview=True,
                reply_markup=promo_kb(lang, uid))
         if r.get("ok"):
             sent += 1
@@ -1762,7 +1849,7 @@ def run_promo(date=None, only=None, force=False):
     if retry:
         time.sleep(5)                        # network hiccup: one more pass for whoever failed
         for uid, lang, d in retry:
-            r = tg("sendMessage", chat_id=uid, text=entry[lang], parse_mode="HTML", disable_web_page_preview=True,
+            r = tg("sendMessage", chat_id=uid, text=entry.get(lang) or entry["ru"], parse_mode="HTML", disable_web_page_preview=True,
                    reply_markup=promo_kb(lang, uid))
             if r.get("ok"):
                 sent += 1

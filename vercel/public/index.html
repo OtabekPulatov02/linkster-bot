@@ -127,7 +127,8 @@ main{position:relative;width:100%;max-width:440px;flex:1;display:flex;flex-direc
 const tg = window.Telegram && Telegram.WebApp;
 const initData = tg ? tg.initData : '';
 const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
-const lang = ((user && user.language_code) || navigator.language || 'ru').toLowerCase().startsWith('uz') ? 'uz' : 'ru';
+const code = ((user && user.language_code) || navigator.language || 'ru').toLowerCase().split('-')[0];
+const lang = code==='uz' ? 'uz' : (['ru','uk','be','kk','ky','tg','tk','az','hy','ka'].includes(code) ? 'ru' : 'en');
 const S = {
  ru:{tag:'YouTube и Instagram → MP4 или MP3',ph:'Вставь ссылку на видео',paste:'Вставить',go:'Скачать',
      wait:'Отправляю…',okh:'Готово! Файл идёт в чат',okp:'Бот пришлёт файл в течение минуты. Можно закрыть окно и вернуться в чат.',
@@ -138,7 +139,12 @@ const S = {
      wait:'Yuborilmoqda…',okh:'Tayyor! Fayl chatga yo‘lda',okp:'Bot faylni bir daqiqa ichida yuboradi. Oynani yopib, chatga qaytishingiz mumkin.',
      again:'Yana bir havola',bad:'YouTube yoki Instagram havolasi kerak',auth:'Ilovani bot orqali oching',nochat:'Avval botda /start bosing',
      fail:'Bo‘lmadi. Qayta urinib ko‘ring',nt:'Bu ilova Telegram ichida ishlaydi.',ntb:'Telegramda ochish',
-     s:[['1. Havola','buferdan qo‘ying'],['2. Format','video yoki ovoz'],['3. Chat','fayl botga keladi']]}
+     s:[['1. Havola','buferdan qo‘ying'],['2. Format','video yoki ovoz'],['3. Chat','fayl botga keladi']]},
+ en:{tag:'YouTube and Instagram → MP4 or MP3',ph:'Paste a video link',paste:'Paste',go:'Download',
+     wait:'Sending…',okh:'Done! The file is on its way',okp:'The bot will send the file within a minute. You can close this and go back to the chat.',
+     again:'Another link',bad:'Needs a YouTube or Instagram link',auth:'Open the app from the bot',nochat:'Press /start in the bot first',
+     fail:'Didn’t work. Try again',nt:'This app works inside Telegram.',ntb:'Open in Telegram',
+     s:[['1. Link','paste from clipboard'],['2. Format','video or audio'],['3. Chat','the file comes to the bot']]}
 }[lang];
 document.documentElement.lang = lang;
 const $ = id => document.getElementById(id);
