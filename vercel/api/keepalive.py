@@ -55,6 +55,7 @@ class handler(BaseHTTPRequestHandler):
             import core
             out["webhook"] = core.ensure_webhook()
             out["profile"] = core.ensure_profile()
+            out["indexnow"] = core.ping_indexnow("indexnow=1" in (self.path or ""))
             core.kick_worker({"mode": "health"})   # daily YouTube check, alerts the owner when cookies die
         except Exception as e:
             out["webhook"] = repr(e)[:200]

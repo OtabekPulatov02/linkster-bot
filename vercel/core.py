@@ -1667,6 +1667,27 @@ def ensure_profile():
     return res
 
 
+INDEXNOW_KEY = "a32aaa12f7c56b7b4f1443e8926982db"
+SITE_PAGES = ["/ru", "/uz", "/en"]
+
+
+def ping_indexnow(force=False):
+    """Tell Bing, Yandex and the other IndexNow engines about the landing pages (weekly; no account needed)."""
+    if not force and time.time() - float((kv_get("indexnow_last") or {}).get("v") or 0) < 7 * 86400:
+        return "skip"
+    host = "linkster-bot.vercel.app"
+    body = {"host": host, "key": INDEXNOW_KEY, "keyLocation": f"https://{host}/{INDEXNOW_KEY}.txt",
+            "urlList": [f"https://{host}{p}" for p in SITE_PAGES]}
+    out = {}
+    for ep in ("https://api.indexnow.org/indexnow", "https://yandex.com/indexnow"):
+        try:
+            out[ep.split("/")[2]] = requests.post(ep, json=body, timeout=10).status_code
+        except Exception as e:
+            out[ep.split("/")[2]] = repr(e)[:60]
+    kv_set("indexnow_last", str(time.time()))
+    return out
+
+
 def ensure_webhook():
     """Make sure Telegram delivers business updates to our webhook (they must be listed in allowed_updates)."""
     info = tg("getWebhookInfo").get("result") or {}
