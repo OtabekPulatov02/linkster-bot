@@ -1741,6 +1741,10 @@ PROFILE = {
 }
 
 
+BOT_NAMES = {"": "Linkster: видео из Instagram и YouTube", "uz": "Linkster: Instagram va YouTube video",
+             "en": "Linkster: Instagram & YouTube downloader"}
+
+
 def ensure_profile():
     """Bot description, short description and command hints in ru (default), uz and en: what people see
     in Telegram search and before pressing Start."""
@@ -1750,6 +1754,9 @@ def ensure_profile():
         a = tg("setMyShortDescription", short_description=short, **lc).get("ok")
         b = tg("setMyDescription", description=desc, **lc).get("ok")
         c = tg("setMyCommands", commands=[{"command": k, "description": d} for k, d in cmds], **lc).get("ok")
+        name = BOT_NAMES.get(lang)
+        if name and (tg("getMyName", **lc).get("result") or {}).get("name") != name:
+            tg("setMyName", name=name, **lc)      # keywords in the name: Telegram search matches names
         res[lang or "default"] = bool(a and b and c)
     return res
 
