@@ -275,9 +275,14 @@ def handle(u):
             return
         if not data.startswith("d:") or not msg:
             return tg("answerCallbackQuery", callback_query_id=cq["id"])
-        fmt = "mp3" if data == "d:mp3" else "mp4"
-        src = (msg.get("reply_to_message") or {}).get("text") or ""
-        url, kind = clean_url(src)
+        parts = data.split(":")
+        fmt = "mp3" if parts[1:2] == ["mp3"] else "mp4"
+        if len(parts) > 2 and parts[2]:          # one of several links in a message: the link is behind an id
+            url = (core.link_get(parts[2]) or {}).get("url")
+            kind = clean_url(url)[1] if url else None
+        else:
+            src = (msg.get("reply_to_message") or {}).get("text") or (msg.get("reply_to_message") or {}).get("caption") or ""
+            url, kind = clean_url(src)
         if not url:
             tg("answerCallbackQuery", callback_query_id=cq["id"], text=T[lang]["expired"], show_alert=True)
             return
@@ -378,18 +383,15 @@ def handle(u):
     if not url:
         tg("sendMessage", chat_id=chat, text=T[lang][kind], reply_to_message_id=m["message_id"])
         return
-    # straight to the video: no format question. 🎵 MP3 is a button on the finished video.
+    # format first (MP4 / MP3): only what was asked for is downloaded. Several links: one question per link.
     links = core.all_urls(text)
-    if len(links) > 1:
-        tg("sendMessage", chat_id=chat, text=T[lang]["many"].format(n=len(links)), reply_to_message_id=m["message_id"])
     for u_, k_ in links:
-        st = tg("sendMessage", chat_id=chat, text=T[lang]["queue"], reply_to_message_id=m["message_id"])
-        sid = (st.get("result") or {}).get("message_id")
-        if not sid:
-            continue
-        core.kick_worker({"chat_id": chat, "msg_id": sid, "url": u_, "fmt": "mp4", "lang": lang,
-                          "reply_to": m["message_id"]})
-        core.log("link", m["from"]["id"], lang=lang, platform=k_, fmt="mp4", source="bot", **core.who(m["from"]))
+        lid = core.link_put(u_, lang) if len(links) > 1 else ""
+        kb = {"inline_keyboard": [[{"text": T[lang]["mp4"], "callback_data": f"d:mp4:{lid}".rstrip(":")},
+                                   {"text": T[lang]["mp3"], "callback_data": f"d:mp3:{lid}".rstrip(":")}]]}
+        q = T[lang]["choose"] + (f"\n{u_}" if len(links) > 1 else "")
+        tg("sendMessage", chat_id=chat, text=q, reply_to_message_id=m["message_id"], reply_markup=kb,
+           disable_web_page_preview=True)
 
 
 class handler(BaseHTTPRequestHandler):

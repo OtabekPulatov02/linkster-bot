@@ -114,6 +114,8 @@ def classify_error(err: str) -> str:
     if any(s in e for s in ("not available in your country", "geo restrict", "geo-restrict", "blocked it in your country",
                             "not made this video available in your country")):
         return "geo"
+    if any(s in e for s in ("rate-limited", "rate limited", "try again later", "current session has been")):
+        return "login"     # YouTube throttles our IP ("Video unavailable … try again later"): not a private video
     if any(s in e for s in ("private video", "this account is private", "has been removed", "video unavailable")):
         return "private"
     if "no video formats found" in e:
@@ -1009,7 +1011,7 @@ def with_ladder(fn, kind, t0, notify):
             _YT["mode"] = "direct"
             return res
         except JobError as e:
-            if e.key not in ("login", "blocked", "fail", "timeout") or time.time() - t0 > DEADLINE - 90:
+            if e.key not in ("login", "blocked", "fail", "timeout", "private") or time.time() - t0 > DEADLINE - 90:
                 raise
             pre.append(f"direct: {e.detail or e.key}")
             if e.key in ("login", "blocked"):
@@ -1262,9 +1264,6 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             return
         kb = share_kb(lang, chat_id)
         rows = list(kb["inline_keyboard"])
-        vids = [x for x in SENT if x["t"] in ("video", "document")]
-        if fmt == "mp4" and vids:
-            rows.insert(0, [{"text": tx["mp3_btn"], "callback_data": f"m3:{link_put(url, lang)}"}])
         extra = ""
         if chan_promo_due(chat_id):
             extra = tx["chan_line"]
