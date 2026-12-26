@@ -8,11 +8,25 @@ import requests
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if "watch=1" in (self.path or ""):
+            # public and harmless: every 5 min from GitHub Actions — restarts stuck download jobs, warns on error spikes
+            import core
+            try:
+                out = core.run_watchdog()
+            except Exception as e:
+                out = {"error": repr(e)[:200]}
+            b = json.dumps(out).encode()
+            self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
+            self.wfile.write(b); return
         if "rotate=1" in (self.path or ""):
             # public, harmless and throttled (once per 3 h via kv): refresh the YouTube login cookies.
             # Called every few hours by a GitHub Actions schedule, because Vercel Hobby crons run once a day.
             import core
             out = {"rotate": core.rotate_cookies(min_age=3 * 3600)}
+            try:
+                out["cleanup"] = core.job_rpc("cleanup") or "ok"     # old jobs, button links, long log texts
+            except Exception as e:
+                out["cleanup"] = repr(e)[:150]
             try:
                 out["retries"] = core.process_retries()     # "try again" reminders ride the same 4-hourly schedule
             except Exception as e:

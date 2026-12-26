@@ -6,16 +6,16 @@
     "api/worker.py": {
       "maxDuration": 300,
       "memory": 2048,
-      "includeFiles": "{bin/**,core.py,ig.py,promo.json,channel.json}"
+      "includeFiles": "{bin/**,core.py,ig.py,promo.json,channel.json,texts.py}"
     },
     "api/webhook.py": {
       "maxDuration": 30,
-      "includeFiles": "{core.py,ig.py,promo.json}",
+      "includeFiles": "{core.py,ig.py,promo.json,texts.py}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/curl_cffi/**}"
     },
     "api/app.py": {
       "maxDuration": 30,
-      "includeFiles": "core.py",
+      "includeFiles": "{core.py,texts.py}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}"
     },
     "api/stats.py": {
@@ -25,7 +25,7 @@
     "api/probe.py": {
       "maxDuration": 120,
       "memory": 1024,
-      "includeFiles": "{bin/**,core.py,ig.py}"
+      "includeFiles": "{bin/**,core.py,ig.py,texts.py}"
     },
     "api/history.py": {
       "maxDuration": 20,
@@ -33,22 +33,22 @@
     },
     "api/keepalive.py": {
       "maxDuration": 20,
-      "includeFiles": "core.py",
+      "includeFiles": "{core.py,texts.py}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**}"
     },
     "api/broadcast.py": {
       "maxDuration": 60,
-      "includeFiles": "core.py",
+      "includeFiles": "{core.py,texts.py}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}"
     },
     "api/rail.py": {
       "maxDuration": 60,
-      "includeFiles": "core.py",
+      "includeFiles": "{core.py,texts.py}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}"
     },
     "api/r.py": {
       "maxDuration": 10,
-      "includeFiles": "core.py",
+      "includeFiles": "{core.py,texts.py}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}"
     }
   },

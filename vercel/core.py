@@ -22,375 +22,7 @@ BARE_RE = re.compile(r"(?<![\w./@-])((?:www\.|m\.|music\.)?(?:youtube\.com|youtu
 ALLOWED = {"youtube.com": "yt", "m.youtube.com": "yt", "music.youtube.com": "yt", "youtu.be": "yt",
            "youtube-nocookie.com": "yt", "instagram.com": "ig", "instagr.am": "ig"}
 
-T = {
-    "ru": {
-        "start": ("👋 <b>Привет!</b>\n\nПришли ссылку на видео из <b>YouTube</b> или <b>Instagram</b> "
-                  "(Reels, посты, истории, Shorts), и я пришлю файл в <b>MP4</b> или <b>MP3</b>.\n\n"
-                  "Лимит Telegram для ботов — 50 МБ: длинные видео сжимаются по качеству.\n"
-                  "Я ничего не храню у себя: файл остаётся только в этом чате — перешли его куда нужно.\n\n"
-                  "💡 Добавь меня в группу — буду отвечать видео на ссылки. В любом чате: <code>@linkster_bot ссылка</code>.\n\n"
-                  "📢 Новости бота: @linkster_channel · ⭐ Поддержать бота: /support"),
-        "choose": "Что скачать?", "mp4": "🎬 MP4 (видео)", "mp3": "🎵 MP3 (звук)",
-        "no_url": "🔗 Пришли ссылку на YouTube или Instagram.",
-        "bad_host": "😕 Поддерживаются только ссылки YouTube и Instagram.",
-        "expired": "⌛ Ссылка не найдена, отправь её ещё раз.",
-        "queue": "⏳ В очереди…", "checking": "🔎 Проверяю ссылку…", "download": "⬇️ Скачиваю…",
-        "retry": "🔁 Пробую другой способ…", "upload": "📤 Отправляю…",
-        "too_long": "⛔ Видео длиннее {m} мин — слишком большое для бота. Попробуй MP3.",
-        "too_big": "⛔ Не уложился в лимит 50 МБ даже в минимальном качестве. Попробуй MP3.",
-        "live": "⛔ Прямые эфиры не поддерживаются.",
-        "private": "🔒 Видео недоступно: оно приватное или удалено.",
-        "no_video": "📷 В этом посте нет видео, только фото. Пришли ссылку на Reels или пост с видео.",
-        "age": "🔞 У видео возрастное ограничение: YouTube отдаёт его только аккаунтам 18+. Скачать не получится.",
-        "geo": "🌍 Видео закрыто для страны, где стоит сервер бота. Скачать не получится.",
-        "login": "🔐 {svc} не отдал видео без входа в аккаунт. Обычно это временно: попробуй через 10–15 минут.",
-        "blocked": "🚧 Сервис блокирует загрузку с сервера. Попробуй через несколько минут.",
-        "timeout": "⏱ Не успел обработать за отведённое время. Попробуй MP3 или более короткое видео.",
-        "fail": "❌ Не получилось скачать. Проверь ссылку и попробуй ещё раз.",
-        "credit": "Скачано с помощью @linkster_bot",
-        "tg_timeout": "⏳ Telegram слишком долго принимает файл и не подтвердил отправку. Если видео не придёт в течение пары минут, пришли ссылку ещё раз.",
-        "fallback_mp3": "📦 Видео не помещается в лимит Telegram для ботов (50 МБ), присылаю звук в MP3.",
-        "photo_only_mp3": "🖼 В этом посте нет звука, только фото. Присылаю фото.",
-        "skipped": "⚠️ Часть файлов больше 50 МБ, их Telegram не даёт отправить ботам: {n} шт.",
-        "ig_audio": "🎵 Это ссылка на страницу звука, а не на видео. Открой сам Reels с этим звуком → «Поделиться» → «Копировать ссылку».",
-        "ig_restricted": "🔞 Instagram показывает этот пост только вошедшим пользователям: у него ограничение по возрасту или аудитории, либо аккаунт закрыт. Без входа скачать его нельзя.",
-        "promo_share": "📤 Поделиться ботом", "promo_off_btn": "🔕 Не присылать новости",
-        "promo_off": "🔕 Готово, больше не буду присылать новости. Вернуть: /news",
-        "promo_on": "🔔 Новости и полезные фишки снова включены. Отключить можно кнопкой под любым из них.",
-        "nudge_group": ("👥 <b>Совет:</b> добавь меня в групповой чат — буду отвечать на ссылки самим видео, "
-                        "и никому не придётся открывать Instagram или YouTube."),
-        "nudge_group_btn": "➕ Добавить в группу",
-        "advertise": ("📢 <b>Реклама в Linkster</b>\n\nАудитория: {users} пользователей, {active30} активных за 30 дней, "
-                      "{dl30} скачиваний за 30 дней.\n\nФорматы:\n• строка спонсора после скачивания\n"
-                      "• пост в рассылке по всем пользователям\n• пост в канале @linkster_channel\n\n"
-                      "Связаться: @otabekpulatov"),
-        "share_card": ("📥 <b>Linkster</b> — видео из Instagram и YouTube прямо в Telegram\n\n"
-                       "• Reels, Shorts, сторис и фото\n• MP4 или MP3 в один тап\n• Работает в личке, группах и любом чате\n\n"
-                       "Просто пришли ссылку 👇"),
-        "share_card_title": "Отправить карточку Linkster", "share_card_desc": "Красивое приглашение с кнопкой",
-        "share_open": "📥 Открыть Linkster",
-        "rate_q": "🙌 Ты уже скачал несколько видео. Как тебе бот?",
-        "rate_hi": "Спасибо! ❤️ Если не сложно — поделись ботом с другом, это очень помогает.",
-        "rate_lo": "Спасибо за честность. Напиши одним сообщением, что улучшить — я прочитаю лично.",
-        "fb_thanks": "Спасибо, передал разработчику 🙏",
-        "retry_msg": ("🔁 Недавно у тебя не получилось скачать видео:\n{url}\n\n"
-                      "Сейчас должно сработать — нажми, и я попробую ещё раз."),
-        "retry_btn": "🔄 Скачать ещё раз",
-        "iy_title": "▶️ Отправить видео с YouTube", "iy_desc": "Появится в чате через несколько секунд",
-        "iy_wait": "⏳ Загружаю видео с YouTube…", "iy_btn": "⏳ Загружается… (нажми, если долго)",
-        "no_audio": "🔇 В этом видео нет звуковой дорожки — MP3 сделать не из чего. Выбери MP4.",
-        "ig_profile": "👤 Это ссылка на профиль, а не на пост. Открой нужный пост или Reels, нажми «Поделиться» → «Копировать ссылку» и пришли её.",
-        "biz_on": ("✅ <b>Автозагрузка Instagram и YouTube включена.</b>\n\nКогда в личке пришлют или ты сам отправишь ссылку на Instagram (Reels, пост, фото, историю) или YouTube, "
-                   "я отвечу на неё самим файлом от твоего имени.\n\nВыключить: Настройки → Telegram для бизнеса → Чат-боты → отключить @linkster_bot."),
-        "biz_noreply": ("⚠️ Я подключён, но без права отвечать на сообщения. Открой Настройки → Telegram для бизнеса → Чат-боты → "
-                        "@linkster_bot и включи «Отвечать на сообщения»."),
-        "biz_off": "⏸ Автозагрузка Instagram и YouTube выключена.",
-        "biz_fail": "⚠️ Не получилось отправить в личный чат файл по ссылке:\n{url}\n\n{reason}",
-        "biz_help": ("🤖 <b>Автозагрузка Instagram и YouTube в личных чатах</b> (нужен Telegram Premium)\n\n"
-                     "1. Настройки → Telegram для бизнеса → Чат-боты.\n2. Введи @linkster_bot и разреши «Отвечать на сообщения».\n"
-                     "3. Выбери чаты, где бот будет работать.\n\nПосле этого на каждую ссылку на Instagram или YouTube в личных чатах (твою или собеседника) "
-                     "я отвечу самим файлом от твоего имени. YouTube — до 50 МБ."),
-        "done": "✅ Готово! Если бот пригодился — поделись им с друзьями 🙌",
-        "share_btn": "↗️ Поделиться Linkster",
-        "sup_btn": "⭐ Поддержать",
-        "sup_ask": ("⭐ <b>Поддержать Linkster</b>\n\nБот бесплатный, без рекламы и без обязательных подписок — и таким останется. "
-                    "Но серверы и прокси стоят денег. Если бот тебе помогает, можно поддержать его звёздами Telegram: "
-                    "выбери сумму 👇\n\nСпасибо, что ты с нами 💜"),
-        "sup_title": "Поддержка Linkster", "sup_desc": "Добровольная поддержка бота звёздами Telegram. Спасибо! 💜",
-        "sup_thanks": "💜 Спасибо огромное за поддержку! Это реально помогает боту оставаться бесплатным.",
-        "chan_line": "📢 Новости, фишки и обновления бота — в нашем канале @linkster_channel",
-        "chan_btn": "📢 Канал Linkster",
-        "sup_line": "⭐ Бот бесплатный и без рекламы. Нравится — поддержи звёздами 👇",
-        "share_text": "Скачиваю видео из Instagram и YouTube прямо в Telegram — попробуй:",
-        "group_hi": "👋 Привет! Кидайте сюда ссылки на Instagram или YouTube — я отвечу самим видео.",
-        "inline_title": "📥 Отправить видео",
-        "inline_yt": "YouTube в инлайне пока не работает — открой бота",
-        "inline_help": "Вставь ссылку на Instagram после @linkster_bot",
-        "inline_open": "Открыть Linkster",
-        "story_gone": "⌛ История не найдена: она старше 24 часов, удалена или ссылка неверная. Актуальные можно скачать по ссылке на профиль: instagram.com/stories/<ник>/",
-        "story_login": "🔐 Истории Instagram пока не скачиваются: Instagram отдаёт их только вошедшим пользователям. Посты и Reels работают как обычно.",
-    },
-    "uz": {
-        "start": ("👋 <b>Salom!</b>\n\n<b>YouTube</b> yoki <b>Instagram</b> (Reels, post, hikoyalar, Shorts) havolasini yuboring — "
-                  "men uni <b>MP4</b> yoki <b>MP3</b> qilib yuboraman.\n\n"
-                  "Telegram botlar uchun limit — 50 MB: uzun videolar sifati pasaytiriladi.\n"
-                  "Men hech narsa saqlamayman: fayl faqat shu chatda qoladi — kerakli joyga yuboring.\n\n"
-                  "💡 Meni guruhga qo'shing — havolalarga video bilan javob beraman. Istalgan chatda: <code>@linkster_bot havola</code>.\n\n"
-                  "📢 Bot yangiliklari: @linkster_channel · ⭐ Qo'llab-quvvatlash: /support"),
-        "choose": "Nimani yuklab olay?", "mp4": "🎬 MP4 (video)", "mp3": "🎵 MP3 (ovoz)",
-        "no_url": "🔗 YouTube yoki Instagram havolasini yuboring.",
-        "bad_host": "😕 Faqat YouTube va Instagram havolalari qo'llab-quvvatlanadi.",
-        "expired": "⌛ Havola topilmadi, qayta yuboring.",
-        "queue": "⏳ Navbatda…", "checking": "🔎 Havola tekshirilmoqda…", "download": "⬇️ Yuklanmoqda…",
-        "retry": "🔁 Boshqa usulni sinayapman…", "upload": "📤 Yuborilmoqda…",
-        "too_long": "⛔ Video {m} daqiqadan uzun. MP3 ni sinab ko'ring.",
-        "too_big": "⛔ Eng past sifatda ham 50 MB ga sig'maydi. MP3 ni sinab ko'ring.",
-        "live": "⛔ Jonli efirlar qo'llab-quvvatlanmaydi.",
-        "private": "🔒 Video mavjud emas: yopiq yoki o'chirilgan.",
-        "no_video": "📷 Bu postda video yo'q, faqat rasm. Reels yoki videoli post havolasini yuboring.",
-        "age": "🔞 Videoda yosh cheklovi bor: YouTube uni faqat 18+ akkauntlarga beradi. Yuklab bo'lmaydi.",
-        "geo": "🌍 Video bot serveri joylashgan mamlakat uchun yopiq. Yuklab bo'lmaydi.",
-        "login": "🔐 {svc} videoni akkauntga kirmasdan bermadi. Odatda vaqtinchalik: 10–15 daqiqadan so'ng urinib ko'ring.",
-        "blocked": "🚧 Xizmat serverdan yuklashni bloklamoqda. Bir necha daqiqadan so'ng urinib ko'ring.",
-        "timeout": "⏱ Ajratilgan vaqtda ulgurmadim. MP3 yoki qisqaroq videoni sinab ko'ring.",
-        "fail": "❌ Yuklab bo'lmadi. Havolani tekshirib, qayta urinib ko'ring.",
-        "tg_timeout": "⏳ Telegram faylni juda uzoq qabul qilmoqda va yuborilganini tasdiqlamadi. Video bir-ikki daqiqada kelmasa, havolani qayta yuboring.",
-        "fallback_mp3": "📦 Video Telegram botlar limitiga (50 MB) sig'maydi, ovozni MP3 da yuboraman.",
-        "photo_only_mp3": "🖼 Bu postda ovoz yo'q, faqat rasm. Rasmlarni yuboraman.",
-        "skipped": "⚠️ Ba'zi fayllar 50 MB dan katta, Telegram botlarga ularni yuborishga ruxsat bermaydi: {n} ta.",
-        "ig_audio": "🎵 Bu video emas, ovoz sahifasi havolasi. Shu ovozli Reels'ni oching → «Ulashish» → «Havolani nusxalash».",
-        "ig_restricted": "🔞 Instagram bu postni faqat tizimga kirgan foydalanuvchilarga ko'rsatadi: yosh yoki auditoriya cheklovi bor yoki akkaunt yopiq. Kirishsiz yuklab bo'lmaydi.",
-        "promo_share": "📤 Botni ulashish", "promo_off_btn": "🔕 Yangiliklar yubormang",
-        "promo_off": "🔕 Bo'ldi, boshqa yangilik yubormayman. Qaytarish: /news",
-        "promo_on": "🔔 Yangiliklar va foydali maslahatlar yana yoqildi. Istalganining ostidagi tugma bilan o'chirish mumkin.",
-        "nudge_group": ("👥 <b>Maslahat:</b> meni guruh chatiga qo'shing — havolalarga videoning o'zi bilan javob beraman, "
-                        "hech kim Instagram yoki YouTube'ni ochishi shart bo'lmaydi."),
-        "nudge_group_btn": "➕ Guruhga qo'shish",
-        "advertise": ("📢 <b>Linkster'da reklama</b>\n\nAuditoriya: {users} foydalanuvchi, 30 kunda {active30} faol, "
-                      "30 kunda {dl30} yuklab olish.\n\nFormatlar:\n• yuklab olingandan keyin homiy qatori\n"
-                      "• barcha foydalanuvchilarga xabar\n• @linkster_channel kanalida post\n\n"
-                      "Bog'lanish: @otabekpulatov"),
-        "share_card": ("📥 <b>Linkster</b> — Instagram va YouTube videolari to'g'ridan-to'g'ri Telegramda\n\n"
-                       "• Reels, Shorts, storis va rasmlar\n• Bir bosishda MP4 yoki MP3\n• Lichkada, guruhlarda va istalgan chatda\n\n"
-                       "Shunchaki havola yuboring 👇"),
-        "share_card_title": "Linkster kartasini yuborish", "share_card_desc": "Tugmali chiroyli taklif",
-        "share_open": "📥 Linkster'ni ochish",
-        "rate_q": "🙌 Bir nechta video yuklab oldingiz. Bot sizga qanday?",
-        "rate_hi": "Rahmat! ❤️ Qiyin bo'lmasa — botni do'stingizga ulashing, bu juda yordam beradi.",
-        "rate_lo": "Samimiyligingiz uchun rahmat. Nimani yaxshilash kerakligini bitta xabarda yozing — o'zim o'qiyman.",
-        "fb_thanks": "Rahmat, dasturchiga yetkazdim 🙏",
-        "retry_msg": ("🔁 Yaqinda bu videoni yuklab bo'lmagan edi:\n{url}\n\n"
-                      "Hozir chiqishi kerak — bosing, yana urinib ko'raman."),
-        "retry_btn": "🔄 Qayta yuklab olish",
-        "iy_title": "▶️ YouTube videosini yuborish", "iy_desc": "Bir necha soniyada chatda paydo bo'ladi",
-        "iy_wait": "⏳ YouTube videosi yuklanmoqda…", "iy_btn": "⏳ Yuklanmoqda… (uzoq bo'lsa bosing)",
-        "no_audio": "🔇 Bu videoda ovoz yo'q — MP3 qilib bo'lmaydi. MP4 ni tanlang.",
-        "ig_profile": "👤 Bu post emas, profil havolasi. Kerakli post yoki Reels'ni oching, «Ulashish» → «Havolani nusxalash» ni bosing va yuboring.",
-        "biz_on": ("✅ <b>Instagram avto-yuklash yoqildi.</b>\n\nShaxsiy chatda sizga yoki siz Instagram (Reels, post, rasm, hikoya) yoki YouTube havolasini yuborsangiz, "
-                   "men sizning nomingizdan unga faylning o\'zi bilan javob beraman.\n\nO'chirish: Sozlamalar → Telegram Business → Chat-botlar → @linkster_bot ni uzing."),
-        "biz_noreply": ("⚠️ Men ulandim, lekin xabarlarga javob berish huquqisiz. Sozlamalar → Telegram Business → Chat-botlar → "
-                        "@linkster_bot ni ochib, «Xabarlarga javob berish» ni yoqing."),
-        "biz_off": "⏸ Instagram avto-yuklash o'chirildi.",
-        "biz_fail": "⚠️ Shaxsiy chatga havola bo'yicha fayl yuborib bo'lmadi:\n{url}\n\n{reason}",
-        "biz_help": ("🤖 <b>Shaxsiy chatlarda Instagram va YouTube avto-yuklash</b> (Telegram Premium kerak)\n\n"
-                     "1. Sozlamalar → Telegram Business → Chat-botlar.\n2. @linkster_bot ni kiriting va «Xabarlarga javob berish» ga ruxsat bering.\n"
-                     "3. Bot ishlaydigan chatlarni tanlang.\n\nShundan so'ng shaxsiy chatlardagi har bir Instagram yoki YouTube havolasiga (sizniki yoki suhbatdoshniki) "
-                     "men sizning nomingizdan faylning o'zi bilan javob beraman. YouTube — 50 MB gacha."),
-        "done": "✅ Tayyor! Bot foydali bo'lsa — do'stlaringizga ulashing 🙌",
-        "share_btn": "↗️ Linkster'ni ulashish",
-        "sup_btn": "⭐ Qo'llab-quvvatlash",
-        "sup_ask": ("⭐ <b>Linkster'ni qo'llab-quvvatlash</b>\n\nBot bepul, reklamasiz va majburiy obunasiz — shunday qoladi ham. "
-                    "Lekin serverlar va proksi pul turadi. Bot sizga foydali bo'lsa, Telegram yulduzlari bilan qo'llab-quvvatlashingiz "
-                    "mumkin: summani tanlang 👇\n\nBiz bilan ekaningiz uchun rahmat 💜"),
-        "sup_title": "Linkster'ni qo'llab-quvvatlash", "sup_desc": "Botni Telegram yulduzlari bilan ixtiyoriy qo'llab-quvvatlash. Rahmat! 💜",
-        "sup_thanks": "💜 Qo'llab-quvvatlaganingiz uchun katta rahmat! Bu botning bepul qolishiga haqiqatan yordam beradi.",
-        "chan_line": "📢 Bot yangiliklari va foydali fishkalar — kanalimizda @linkster_channel",
-        "chan_btn": "📢 Linkster kanali",
-        "sup_line": "⭐ Bot bepul va reklamasiz. Yoqsa — yulduzlar bilan qo'llab-quvvatlang 👇",
-        "share_text": "Instagram va YouTube videolarini to'g'ridan-to'g'ri Telegramga yuklayman — sinab ko'ring:",
-        "group_hi": "👋 Salom! Bu yerga Instagram yoki YouTube havolalarini tashlang — men videoning o'zi bilan javob beraman.",
-        "inline_title": "📥 Videoni yuborish",
-        "inline_yt": "YouTube inline rejimda hozircha ishlamaydi — botni oching",
-        "inline_help": "@linkster_bot dan keyin Instagram havolasini qo'ying",
-        "inline_open": "Linkster'ni ochish",
-        "story_gone": "⌛ Hikoya topilmadi: 24 soatdan eski, o'chirilgan yoki havola noto'g'ri. Joriy hikoyalarni profil havolasi orqali yuklash mumkin: instagram.com/stories/<nik>/",
-        "story_login": "🔐 Instagram hikoyalari hozircha yuklanmaydi: Instagram ularni faqat tizimga kirgan foydalanuvchilarga beradi. Post va Reels odatdagidek ishlaydi.",
-        "credit": "@linkster_bot yordamida yuklab olindi",
-    },
-}
-
-# Short versions (Dec 2026): same meaning, fewer words.
-T["ru"].update({
-    "start": ("👋 <b>Привет!</b> Пришли ссылку из <b>YouTube</b> или <b>Instagram</b> (Reels, посты, истории, Shorts) — "
-              "верну <b>MP4</b> или <b>MP3</b>.\n\n"
-              "• Лимит Telegram — 50 МБ, длинные видео сжимаю\n"
-              "• Ничего не храню: файл есть только в этом чате\n"
-              "• Работаю в группах и в любом чате: <code>@linkster_bot ссылка</code>\n\n"
-              "📢 Новости: @linkster_channel · ⭐ Поддержать: /support"),
-    "bad_host": "😕 Только ссылки YouTube и Instagram.",
-    "too_long": "⛔ Видео длиннее {m} мин — для бота слишком большое. Попробуй MP3.",
-    "too_big": "⛔ Даже в минимальном качестве больше 50 МБ. Попробуй MP3.",
-    "private": "🔒 Видео приватное или удалено.",
-    "no_video": "📷 Тут только фото. Пришли ссылку на Reels или пост с видео.",
-    "age": "🔞 Видео 18+: YouTube отдаёт его только взрослым аккаунтам. Скачать нельзя.",
-    "geo": "🌍 Видео закрыто в стране сервера бота. Скачать нельзя.",
-    "login": "🔐 {svc} не отдал видео без входа. Обычно временно — попробуй через 10–15 мин.",
-    "blocked": "🚧 Сервис временно блокирует загрузку. Попробуй через пару минут.",
-    "timeout": "⏱ Не успел. Попробуй MP3 или видео покороче.",
-    "fail": "❌ Не получилось. Проверь ссылку и попробуй ещё раз.",
-    "tg_timeout": "⏳ Telegram долго принимает файл. Не придёт за пару минут — пришли ссылку ещё раз.",
-    "fallback_mp3": "📦 Видео больше 50 МБ (лимит Telegram) — присылаю звук в MP3.",
-    "photo_only_mp3": "🖼 Тут нет звука, только фото. Присылаю фото.",
-    "skipped": "⚠️ {n} файл(ов) больше 50 МБ — Telegram не даёт ботам их отправить.",
-    "ig_audio": "🎵 Это страница звука, а не видео. Открой сам Reels → «Поделиться» → «Копировать ссылку».",
-    "ig_restricted": "🔞 Instagram показывает этот пост только после входа (возраст, аудитория или закрытый аккаунт). Скачать нельзя.",
-    "promo_off": "🔕 Больше не пришлю новости. Вернуть: /news",
-    "promo_on": "🔔 Новости снова включены.",
-    "nudge_group": "👥 <b>Совет:</b> добавь меня в группу — буду отвечать на ссылки самим видео.",
-    "advertise": ("📢 <b>Реклама в Linkster</b>\n\n{users} пользователей · {active30} активных и {dl30} скачиваний за 30 дней.\n\n"
-                  "• строка спонсора после скачивания\n• пост в рассылке\n• пост в @linkster_channel\n\nСвязь: @otabekpulatov"),
-    "share_card": ("📥 <b>Linkster</b> — видео из Instagram и YouTube в Telegram\n\n"
-                   "• Reels, Shorts, сторис, фото\n• MP4 или MP3 в один тап\n• В личке, группах и любом чате\n\nПросто пришли ссылку 👇"),
-    "rate_q": "🙌 Как тебе бот?",
-    "rate_hi": "Спасибо! ❤️ Поделись ботом с другом — это очень помогает.",
-    "rate_lo": "Спасибо за честность. Напиши одним сообщением, что улучшить — прочитаю лично.",
-    "retry_msg": "🔁 Недавно не получилось скачать:\n{url}\n\nСейчас должно сработать — нажми.",
-    "no_audio": "🔇 В видео нет звука — MP3 не из чего. Выбери MP4.",
-    "ig_profile": "👤 Это профиль, а не пост. Открой пост или Reels → «Поделиться» → «Копировать ссылку».",
-    "biz_on": ("✅ <b>Автозагрузка включена.</b>\n\nНа ссылки Instagram и YouTube в личных чатах (твои и собеседника) "
-               "отвечу файлом от твоего имени.\n\nВыключить: Настройки → Telegram для бизнеса → Чат-боты."),
-    "biz_noreply": "⚠️ Нет права отвечать. Настройки → Telegram для бизнеса → Чат-боты → @linkster_bot → включи «Отвечать на сообщения».",
-    "biz_off": "⏸ Автозагрузка выключена.",
-    "biz_fail": "⚠️ Не получилось отправить файл в личный чат:\n{url}\n\n{reason}",
-    "biz_help": ("🤖 <b>Автозагрузка в личных чатах</b> (нужен Premium)\n\n"
-                 "1. Настройки → Telegram для бизнеса → Чат-боты\n2. Введи @linkster_bot, разреши «Отвечать на сообщения»\n"
-                 "3. Выбери чаты\n\nНа каждую ссылку Instagram или YouTube отвечу файлом от твоего имени. YouTube — до 50 МБ."),
-    "done": "✅ Готово!",
-    "sup_ask": ("⭐ <b>Поддержать Linkster</b>\n\nБот бесплатный, без рекламы и подписок — и таким останется. "
-                "Но серверы стоят денег. Помогает бот — поддержи звёздами 👇"),
-    "sup_desc": "Добровольная поддержка бота звёздами. Спасибо! 💜",
-    "sup_thanks": "💜 Спасибо! Это помогает боту оставаться бесплатным.",
-    "chan_line": "📢 Новости и фишки бота — @linkster_channel",
-    "sup_line": "⭐ Бот бесплатный. Нравится — поддержи звёздами 👇",
-    "share_text": "Качаю видео из Instagram и YouTube прямо в Telegram — попробуй:",
-    "group_hi": "👋 Кидайте ссылки Instagram или YouTube — отвечу самим видео.",
-    "story_gone": "⌛ История не найдена: старше 24 ч, удалена или ссылка неверная. Свежие — по ссылке instagram.com/stories/<ник>/",
-    "story_login": "🔐 Истории сейчас не качаются: Instagram отдаёт их только после входа. Посты и Reels работают.",
-})
-T["uz"].update({
-    "start": ("👋 <b>Salom!</b> <b>YouTube</b> yoki <b>Instagram</b> (Reels, post, hikoya, Shorts) havolasini yuboring — "
-              "<b>MP4</b> yoki <b>MP3</b> qaytaraman.\n\n"
-              "• Telegram limiti — 50 MB, uzun videolarni siqaman\n"
-              "• Hech narsa saqlamayman: fayl faqat shu chatda\n"
-              "• Guruhlarda va istalgan chatda: <code>@linkster_bot havola</code>\n\n"
-              "📢 Yangiliklar: @linkster_channel · ⭐ Qo'llab-quvvatlash: /support"),
-    "bad_host": "😕 Faqat YouTube va Instagram havolalari.",
-    "too_long": "⛔ Video {m} daqiqadan uzun. MP3 ni sinang.",
-    "too_big": "⛔ Eng past sifatda ham 50 MB dan katta. MP3 ni sinang.",
-    "no_video": "📷 Bu yerda faqat rasm. Reels yoki videoli post havolasini yuboring.",
-    "age": "🔞 Video 18+: YouTube uni faqat kattalar akkauntiga beradi. Yuklab bo'lmaydi.",
-    "geo": "🌍 Video bot serveri mamlakatida yopiq. Yuklab bo'lmaydi.",
-    "login": "🔐 {svc} videoni kirishsiz bermadi. Odatda vaqtinchalik — 10–15 daqiqadan so'ng urining.",
-    "blocked": "🚧 Xizmat yuklashni vaqtincha bloklayapti. Bir-ikki daqiqadan so'ng urining.",
-    "timeout": "⏱ Ulgurmadim. MP3 yoki qisqaroq videoni sinang.",
-    "fail": "❌ Bo'lmadi. Havolani tekshirib, qayta urining.",
-    "tg_timeout": "⏳ Telegram faylni uzoq qabul qilyapti. Bir-ikki daqiqada kelmasa, havolani qayta yuboring.",
-    "fallback_mp3": "📦 Video 50 MB dan katta (Telegram limiti) — ovozni MP3 da yuboraman.",
-    "photo_only_mp3": "🖼 Ovoz yo'q, faqat rasm. Rasmlarni yuboraman.",
-    "skipped": "⚠️ {n} ta fayl 50 MB dan katta — Telegram botlarga yuborishga ruxsat bermaydi.",
-    "ig_audio": "🎵 Bu video emas, ovoz sahifasi. Reels'ni oching → «Ulashish» → «Havolani nusxalash».",
-    "ig_restricted": "🔞 Instagram bu postni faqat kirgandan keyin ko'rsatadi (yosh, auditoriya yoki yopiq akkaunt). Yuklab bo'lmaydi.",
-    "promo_off": "🔕 Boshqa yangilik yubormayman. Qaytarish: /news",
-    "promo_on": "🔔 Yangiliklar yana yoqildi.",
-    "nudge_group": "👥 <b>Maslahat:</b> meni guruhga qo'shing — havolalarga videoning o'zi bilan javob beraman.",
-    "advertise": ("📢 <b>Linkster'da reklama</b>\n\n{users} foydalanuvchi · 30 kunda {active30} faol va {dl30} yuklab olish.\n\n"
-                  "• yuklab olgandan keyin homiy qatori\n• xabarnoma\n• @linkster_channel'da post\n\nAloqa: @otabekpulatov"),
-    "share_card": ("📥 <b>Linkster</b> — Instagram va YouTube videolari Telegramda\n\n"
-                   "• Reels, Shorts, storis, rasm\n• Bir bosishda MP4 yoki MP3\n• Lichka, guruh va istalgan chatda\n\nHavola yuboring 👇"),
-    "rate_q": "🙌 Bot sizga qanday?",
-    "rate_hi": "Rahmat! ❤️ Botni do'stingizga ulashing — bu juda yordam beradi.",
-    "rate_lo": "Rahmat. Nimani yaxshilash kerakligini bitta xabarda yozing — o'zim o'qiyman.",
-    "retry_msg": "🔁 Yaqinda yuklab bo'lmagan edi:\n{url}\n\nHozir chiqishi kerak — bosing.",
-    "no_audio": "🔇 Videoda ovoz yo'q — MP3 bo'lmaydi. MP4 ni tanlang.",
-    "ig_profile": "👤 Bu profil, post emas. Post yoki Reels'ni oching → «Ulashish» → «Havolani nusxalash».",
-    "biz_on": ("✅ <b>Avto-yuklash yoqildi.</b>\n\nShaxsiy chatlardagi Instagram va YouTube havolalariga (sizniki va suhbatdoshniki) "
-               "nomingizdan fayl bilan javob beraman.\n\nO'chirish: Sozlamalar → Telegram Business → Chat-botlar."),
-    "biz_noreply": "⚠️ Javob berish huquqi yo'q. Sozlamalar → Telegram Business → Chat-botlar → @linkster_bot → «Xabarlarga javob berish» ni yoqing.",
-    "biz_fail": "⚠️ Shaxsiy chatga fayl yuborib bo'lmadi:\n{url}\n\n{reason}",
-    "biz_help": ("🤖 <b>Shaxsiy chatlarda avto-yuklash</b> (Premium kerak)\n\n"
-                 "1. Sozlamalar → Telegram Business → Chat-botlar\n2. @linkster_bot ni kiriting, «Xabarlarga javob berish» ga ruxsat bering\n"
-                 "3. Chatlarni tanlang\n\nHar bir Instagram yoki YouTube havolasiga nomingizdan fayl bilan javob beraman. YouTube — 50 MB gacha."),
-    "done": "✅ Tayyor!",
-    "sup_ask": ("⭐ <b>Linkster'ni qo'llab-quvvatlash</b>\n\nBot bepul, reklamasiz va obunasiz — shunday qoladi. "
-                "Lekin serverlar pul turadi. Foydali bo'lsa — yulduzlar bilan qo'llab-quvvatlang 👇"),
-    "sup_desc": "Botni yulduzlar bilan ixtiyoriy qo'llab-quvvatlash. Rahmat! 💜",
-    "sup_thanks": "💜 Rahmat! Bu botning bepul qolishiga yordam beradi.",
-    "chan_line": "📢 Bot yangiliklari va fishkalari — @linkster_channel",
-    "sup_line": "⭐ Bot bepul. Yoqsa — yulduzlar bilan qo'llab-quvvatlang 👇",
-    "share_text": "Instagram va YouTube videolarini Telegramga yuklayman — sinab ko'ring:",
-    "group_hi": "👋 Instagram yoki YouTube havolalarini tashlang — videoning o'zi bilan javob beraman.",
-    "story_gone": "⌛ Hikoya topilmadi: 24 soatdan eski, o'chirilgan yoki havola noto'g'ri. Yangilari — instagram.com/stories/<nik>/ orqali",
-    "story_login": "🔐 Hikoyalar hozir yuklanmaydi: Instagram ularni faqat kirgandan keyin beradi. Post va Reels ishlaydi.",
-})
-
-# English: for everyone whose Telegram language is not Russian-family or Uzbek.
-T["en"] = {
-    "start": ("👋 <b>Hi!</b> Send a link from <b>YouTube</b> or <b>Instagram</b> (Reels, posts, stories, Shorts) — "
-              "I'll send back <b>MP4</b> or <b>MP3</b>.\n\n"
-              "• Telegram's bot limit is 50 MB, long videos get compressed\n"
-              "• I store nothing: the file lives only in this chat\n"
-              "• Works in groups and any chat: <code>@linkster_bot link</code>\n\n"
-              "📢 News: @linkster_channel · ⭐ Support: /support"),
-    "choose": "What to download?", "mp4": "🎬 MP4 (video)", "mp3": "🎵 MP3 (audio)",
-    "no_url": "🔗 Send a YouTube or Instagram link.",
-    "bad_host": "😕 Only YouTube and Instagram links.",
-    "expired": "⌛ Link not found, send it again.",
-    "queue": "⏳ In queue…", "checking": "🔎 Checking the link…", "download": "⬇️ Downloading…",
-    "retry": "🔁 Trying another way…", "upload": "📤 Sending…",
-    "too_long": "⛔ Video is longer than {m} min — too big for a bot. Try MP3.",
-    "too_big": "⛔ Over 50 MB even at the lowest quality. Try MP3.",
-    "live": "⛔ Live streams aren't supported.",
-    "private": "🔒 The video is private or deleted.",
-    "no_video": "📷 Photos only here. Send a Reels or video post link.",
-    "age": "🔞 18+ video: YouTube gives it only to adult accounts. Can't download.",
-    "geo": "🌍 The video is blocked in the bot server's country. Can't download.",
-    "login": "🔐 {svc} wouldn't give the video without login. Usually temporary — try in 10–15 min.",
-    "blocked": "🚧 The service is blocking downloads for now. Try in a couple of minutes.",
-    "timeout": "⏱ Ran out of time. Try MP3 or a shorter video.",
-    "fail": "❌ Didn't work. Check the link and try again.",
-    "credit": "Downloaded with @linkster_bot",
-    "tg_timeout": "⏳ Telegram is slow to accept the file. If it doesn't arrive in a couple of minutes, send the link again.",
-    "fallback_mp3": "📦 Video is over 50 MB (Telegram's limit) — sending the audio as MP3.",
-    "photo_only_mp3": "🖼 No audio here, only photos. Sending the photos.",
-    "skipped": "⚠️ {n} file(s) over 50 MB — Telegram doesn't let bots send them.",
-    "ig_audio": "🎵 That's an audio page, not a video. Open the Reels itself → Share → Copy link.",
-    "ig_restricted": "🔞 Instagram shows this post only to logged-in users (age, audience or private account). Can't download.",
-    "promo_share": "📤 Share the bot", "promo_off_btn": "🔕 No more news",
-    "promo_off": "🔕 No more news from me. Turn back on: /news",
-    "promo_on": "🔔 News is back on.",
-    "nudge_group": "👥 <b>Tip:</b> add me to a group — I'll reply to links with the video itself.",
-    "nudge_group_btn": "➕ Add to a group",
-    "advertise": ("📢 <b>Advertise in Linkster</b>\n\n{users} users · {active30} active and {dl30} downloads in 30 days.\n\n"
-                  "• sponsor line after downloads\n• broadcast post\n• post in @linkster_channel\n\nContact: @otabekpulatov"),
-    "share_card": ("📥 <b>Linkster</b> — Instagram and YouTube videos in Telegram\n\n"
-                   "• Reels, Shorts, stories, photos\n• MP4 or MP3 in one tap\n• In DMs, groups and any chat\n\nJust send a link 👇"),
-    "share_card_title": "Send the Linkster card", "share_card_desc": "A neat invite with a button",
-    "share_open": "📥 Open Linkster",
-    "rate_q": "🙌 How do you like the bot?",
-    "rate_hi": "Thanks! ❤️ Share the bot with a friend — it helps a lot.",
-    "rate_lo": "Thanks for being honest. Tell me in one message what to improve — I read it myself.",
-    "fb_thanks": "Thanks, passed it to the developer 🙏",
-    "retry_msg": "🔁 A download failed recently:\n{url}\n\nIt should work now — tap.",
-    "retry_btn": "🔄 Download again",
-    "iy_title": "▶️ Send a YouTube video", "iy_desc": "Appears in the chat in a few seconds",
-    "iy_wait": "⏳ Loading the YouTube video…", "iy_btn": "⏳ Loading… (tap if slow)",
-    "no_audio": "🔇 The video has no sound — nothing to make MP3 from. Choose MP4.",
-    "ig_profile": "👤 That's a profile, not a post. Open the post or Reels → Share → Copy link.",
-    "biz_on": ("✅ <b>Auto-download is on.</b>\n\nI'll answer Instagram and YouTube links in your private chats (yours and the other person's) "
-               "with the file, on your behalf.\n\nTurn off: Settings → Telegram Business → Chatbots."),
-    "biz_noreply": "⚠️ No permission to reply. Settings → Telegram Business → Chatbots → @linkster_bot → enable “Reply to messages”.",
-    "biz_off": "⏸ Auto-download is off.",
-    "biz_fail": "⚠️ Couldn't send the file to the private chat:\n{url}\n\n{reason}",
-    "biz_help": ("🤖 <b>Auto-download in private chats</b> (needs Premium)\n\n"
-                 "1. Settings → Telegram Business → Chatbots\n2. Enter @linkster_bot, allow “Reply to messages”\n"
-                 "3. Pick the chats\n\nI'll answer every Instagram or YouTube link with the file, on your behalf. YouTube — up to 50 MB."),
-    "done": "✅ Done!",
-    "share_btn": "↗️ Share Linkster", "sup_btn": "⭐ Support",
-    "sup_ask": ("⭐ <b>Support Linkster</b>\n\nThe bot is free, with no ads or subscriptions — and it'll stay that way. "
-                "But servers cost money. If it helps you, support it with Stars 👇"),
-    "sup_title": "Support Linkster", "sup_desc": "Voluntary support with Telegram Stars. Thank you! 💜",
-    "sup_thanks": "💜 Thank you! This keeps the bot free.",
-    "chan_line": "📢 Bot news and tips — @linkster_channel", "chan_btn": "📢 Linkster channel",
-    "sup_line": "⭐ The bot is free. Like it? Support with Stars 👇",
-    "share_text": "I download Instagram and YouTube videos right in Telegram — try it:",
-    "group_hi": "👋 Drop Instagram or YouTube links here — I'll reply with the video itself.",
-    "inline_title": "📥 Send video", "inline_yt": "YouTube inline doesn't work yet — open the bot",
-    "inline_help": "Paste an Instagram link after @linkster_bot", "inline_open": "Open Linkster",
-    "story_gone": "⌛ Story not found: older than 24 h, deleted, or a wrong link. Fresh ones — via instagram.com/stories/<username>/",
-    "story_login": "🔐 Stories can't be downloaded right now: Instagram shows them only after login. Posts and Reels work.",
-}
-
-
+from texts import T  # noqa: E402  (user-facing texts live in texts.py)
 
 RU_FAMILY = ("ru", "uk", "be", "kk", "ky", "tg", "tk", "az", "hy", "ka")
 
@@ -404,6 +36,32 @@ def lang_of(user: dict) -> str:
     if not code or code.split("-")[0] in RU_FAMILY:
         return "ru"
     return "en"
+
+
+_LANG = {"t": 0.0, "map": {}}
+
+
+def user_lang(user: dict) -> str:
+    """The language a user picked with /lang, else their Telegram app language. The picks are one kv map,
+    re-read at most once a minute per instance (no extra database call per message)."""
+    now = time.time()
+    if now - _LANG["t"] > 60:
+        _LANG["t"] = now
+        try:
+            _LANG["map"] = json.loads((kv_get("lang_pick") or {}).get("v") or "{}")
+        except ValueError:
+            _LANG["map"] = {}
+    return _LANG["map"].get(str(user.get("id"))) or lang_of(user)
+
+
+def set_user_lang(uid, code):
+    try:
+        m = json.loads((kv_get("lang_pick") or {}).get("v") or "{}")
+    except ValueError:
+        m = {}
+    m[str(uid)] = code
+    kv_set("lang_pick", json.dumps(m))
+    _LANG["map"], _LANG["t"] = m, time.time()
 
 
 def clean_url(text):
@@ -502,6 +160,22 @@ def tg(method, **data):
     return last
 
 
+SENT = []    # media messages of the current job: {"t": type, "id": file_id, "mid": message_id}
+
+
+def _collect(j):
+    """Remember file_id / message_id of media Telegram accepted (one message or an album)."""
+    res = j.get("result") if isinstance(j, dict) and j.get("ok") else None
+    for m in (res if isinstance(res, list) else [res] if res else []):
+        for t in ("video", "audio", "document", "animation"):
+            if isinstance(m.get(t), dict):
+                SENT.append({"t": t, "id": m[t]["file_id"], "mid": m.get("message_id")})
+                break
+        else:
+            if m.get("photo"):
+                SENT.append({"t": "photo", "id": m["photo"][-1]["file_id"], "mid": m.get("message_id")})
+
+
 REPLY = {}   # {"message_id": ...}: media of the current job is sent as a reply to the link
 
 
@@ -531,6 +205,7 @@ def tg_upload(method, field, path: Path, timeout=200, **data):
         return {"ok": False, "uncertain": True, "description": repr(e)[:200]}
     if not j.get("ok") and (j.get("error_code") or 0) >= 500:
         j["uncertain"] = True
+    _collect(j)
     return j
 
 
@@ -573,6 +248,7 @@ def send_media(chat_id, files, caption, timeout):
                 r = requests.post(f"{API}/sendMediaGroup", data=form,
                                   files=handles, timeout=timeout)
                 last = r.json() if r.text.lstrip().startswith("{") else {"ok": False, "error_code": r.status_code}
+                _collect(last)
             except requests.RequestException as e:
                 last = {"ok": False, "uncertain": True, "description": repr(e)[:200]}
             if not last.get("ok") and (last.get("error_code") or 0) >= 500:
@@ -621,6 +297,7 @@ def send_by_url(chat_id, items, caption):
                          for i, it in enumerate(chunk)]
                 body = {"chat_id": chat_id, "media": media, **({"reply_parameters": _reply()} if _reply() else {}), **BIZ}
                 r = requests.post(f"{API}/sendMediaGroup", json=body, timeout=90).json()
+            _collect(r)
             if not r.get("ok"):
                 print(f"[by-url] refused: {str(r)[:200]}", file=sys.stderr, flush=True)
                 return False if start == 0 else "partial"
@@ -684,8 +361,21 @@ def fetch_story_retry(url, tries=3):
     raise ig.IGError("blocked", " || ".join(errs)[:900])
 
 
+def job_rpc(op, jid=None, **p):
+    try:
+        return _rpc("linkster_job", p_op=op, p_id=jid, p=p)
+    except Exception as e:
+        trace(f"[jobs] {op} failed {repr(e)[:150]}")
+        return None
+
+
 def kick_worker(payload: dict):
-    """Fire-and-forget POST to /api/worker (must outlive this request)."""
+    """Fire-and-forget POST to /api/worker (must outlive this request). Download jobs are recorded first, so the
+    watchdog can restart one whose worker died (or tell the user) instead of it vanishing without a word."""
+    if payload.get("mode") in (None, "business") and not payload.get("job_id"):
+        import secrets
+        payload = {**payload, "job_id": secrets.token_hex(6)}
+        job_rpc("put", payload["job_id"], **payload)
     host = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL") or os.environ["VERCEL_URL"]
     body = json.dumps({**payload, "secret": SECRET})
     c = http.client.HTTPSConnection(host, timeout=8)
@@ -1176,7 +866,7 @@ def persist_cookies():
 CLIENT_LADDER = [None, ["web_embedded"], ["tv"], ["web_safari"], ["mweb"], ["android_vr"], ["ios"]]
 
 
-_PROXY = {"sid": None}
+_PROXY = {"sid": None, "off": False}
 
 
 def tmp_janitor(max_age=900):
@@ -1194,7 +884,9 @@ def tmp_janitor(max_age=900):
 def new_job_state():
     """Per job: fresh sticky IP, stored login on, no remembered client; old /tmp leftovers removed."""
     tmp_janitor()
-    _YT.update({"nocookies": False}); _YT.pop("client", None)
+    _YT.update({"nocookies": False}); _YT.pop("client", None); _YT.pop("mode", None)
+    _PROXY["off"] = False
+    SENT.clear()
     new_proxy_session()
 
 
@@ -1209,7 +901,7 @@ def proxy():
     """PROXY_URL (a paid residential proxy) with a per-job sticky session, or None.
     {session} in the URL is replaced; for DataImpulse (gw.dataimpulse.com) ';sessid.<id>' is added to the login."""
     u = (os.environ.get("PROXY_URL") or "").strip()
-    if not u:
+    if not u or _PROXY.get("off"):
         return None
     if not _PROXY["sid"]:
         new_proxy_session()
@@ -1279,18 +971,60 @@ def trace(*a):
 _YT = {"nocookies": False}
 
 
+_DIRECT = {"bad_until": 0.0, "read": 0.0}
+
+
+def yt_direct_ok():
+    """Is YouTube currently letting our server IP through without the paid proxy? Shared across instances via kv,
+    read at most every 5 minutes."""
+    now = time.time()
+    if now - _DIRECT["read"] > 300:
+        _DIRECT["read"] = now
+        try:
+            _DIRECT["bad_until"] = float((kv_get("yt_direct_bad") or {}).get("v") or 0)
+        except (TypeError, ValueError):
+            _DIRECT["bad_until"] = 0.0
+    return now > _DIRECT["bad_until"]
+
+
+def yt_direct_failed():
+    _DIRECT["bad_until"] = time.time() + 1800     # retry direct in 30 min
+    kv_set("yt_direct_bad", str(_DIRECT["bad_until"]))
+
+
 def with_ladder(fn, kind, t0, notify):
     """Run fn(client) across client variants; first success wins.
     YouTube through the residential proxy: its IPs differ in reputation, so a bot wall ("Sign in to confirm")
     on one IP is retried on fresh IPs, once without the stored login (a stale login can trigger the wall)."""
-    if kind != "yt" or not proxy():
+    if kind != "yt" or not os.environ.get("PROXY_URL"):
         return _ladder(fn, kind, t0, notify, CLIENT_LADDER if kind == "yt" else [None])
+    pre = []
+    # 1) straight from our server: free. The paid proxy only when YouTube shows its bot wall here.
+    if _YT.get("mode") != "proxy" and yt_direct_ok():
+        _PROXY["off"] = True
+        won = _YT.get("client", "unset")
+        first = CLIENT_LADDER[:2] if won == "unset" else [won] + [c for c in CLIENT_LADDER[:2] if c != won]
+        try:
+            res, _YT["client"] = _ladder(fn, kind, t0, notify, first, keep=True)
+            _YT["mode"] = "direct"
+            return res
+        except JobError as e:
+            if e.key not in ("login", "blocked", "fail", "timeout") or time.time() - t0 > DEADLINE - 90:
+                raise
+            pre.append(f"direct: {e.detail or e.key}")
+            if e.key in ("login", "blocked"):
+                yt_direct_failed()
+            trace("[ladder] direct refused, switching to the proxy")
+        _PROXY["off"] = False
+        _YT["mode"] = "proxy"
+        _YT.pop("client", None)
+        new_proxy_session()
     # a later step of the same job (download after probe) starts with what already worked: same IP, same login
     # setting and that client first
     won = _YT.get("client", "unset")
     first = CLIENT_LADDER[:4] if won == "unset" else [won] + [c for c in CLIENT_LADDER[:4] if c != won]
     rounds = [(_YT["nocookies"], first), (True, [None, ["web_embedded"], ["tv"]]), (False, [None, ["web_embedded"]])]
-    errs = []
+    errs = list(pre)
     for n, (nock, ladder) in enumerate(rounds):
         if n:
             new_proxy_session()
@@ -1380,6 +1114,95 @@ def download_audio(url, outdir, client, kbps):
     return to_mp3(src, outdir / "audio.mp3", kbps)
 
 
+def media_key(url, fmt):
+    """Cache key of a link: the same reel or video asked again is resent by file_id, with no download at all."""
+    import ig
+    if clean_url(url)[1] == "yt":
+        v = yt_id(url)
+        return f"fid:yt:{v}:{fmt}" if v else None
+    if ig.story_target(url):
+        return None   # stories change and expire: always fetch
+    sc = ig.shortcode(url)
+    return f"fid:ig:{sc}:{fmt}" if sc else None
+
+
+def cache_get(url, fmt):
+    k = media_key(url, fmt)
+    if not k:
+        return None
+    try:
+        return json.loads((kv_get(k) or {}).get("v") or "null")
+    except ValueError:
+        return None
+
+
+def cache_put(url, fmt, head, extra=None):
+    """Store what was just sent, if it all went out as media we can resend."""
+    k = media_key(url, fmt)
+    items = [{"t": x["t"], "id": x["id"]} for x in SENT if x.get("id")]
+    if k and items:
+        kv_set(k, json.dumps({"items": items, "head": head or "", **(extra or {})}, ensure_ascii=False))
+
+
+def send_cached(chat_id, hit, caption):
+    """Resend by file_id (instant: Telegram already has the file). True when every message went out."""
+    items = hit.get("items") or []
+    if not items:
+        return False
+    rp = {"reply_parameters": _reply()} if _reply() else {}
+    if len(items) == 1:
+        it = items[0]
+        m = {"video": "sendVideo", "audio": "sendAudio", "photo": "sendPhoto", "animation": "sendAnimation"}.get(
+            it["t"], "sendDocument")
+        d = {"chat_id": chat_id, it["t"]: it["id"], "caption": caption, **rp, **BIZ}
+        if it["t"] == "video":
+            d["supports_streaming"] = True
+        r = tg(m, **d)
+        _collect(r)
+        return bool(r.get("ok"))
+    for start in range(0, len(items), 10):
+        chunk = items[start:start + 10]
+        media = [{"type": it["t"] if it["t"] in ("photo", "video", "audio", "document") else "document",
+                  "media": it["id"], **({"caption": caption} if i == 0 and start == 0 and caption else {})}
+                 for i, it in enumerate(chunk)]
+        r = tg("sendMediaGroup", chat_id=chat_id, media=media, **rp, **BIZ)
+        _collect(r)
+        if not r.get("ok"):
+            return False
+    return True
+
+
+def link_put(url, lang="ru"):
+    """Short id for a link, for buttons (Telegram callback data is limited to 64 bytes)."""
+    import secrets
+    lid = secrets.token_urlsafe(6)
+    kv_set(f"lk:{lid}", json.dumps({"url": url, "lang": lang}))
+    return lid
+
+
+def link_get(lid):
+    try:
+        return json.loads((kv_get(f"lk:{lid}") or {}).get("v") or "null")
+    except ValueError:
+        return None
+
+
+def all_urls(text, limit=5):
+    """Every supported link in a message, in order, without repeats (up to `limit`)."""
+    out, seen = [], set()
+    for tok in re.split(r"\s+", text or ""):
+        u, kind = clean_url(tok)
+        if u and u not in seen:
+            seen.add(u); out.append((u, kind))
+        if len(out) >= limit:
+            break
+    if not out:
+        u, kind = clean_url(text)
+        if u:
+            out.append((u, kind))
+    return out
+
+
 def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
     t0 = time.time()
     REPLY.clear()
@@ -1392,13 +1215,27 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
     if kind == "yt":
         rotate_cookies()   # at most every 6 h; keeps the YouTube login fresh between cron runs
 
-    def status(key, **kw):
-        kw = {"svc": "Instagram" if kind == "ig" else "YouTube", **kw}
-        tg("editMessageText", chat_id=chat_id, message_id=msg_id, text=tx[key].format(**kw))
+    def status(key, kb=None, **kw):
+        kw = {"svc": "Instagram" if kind == "ig" else "YouTube", "m": MAX_DURATION // 60, "n": "?", **kw}
+        d = {"reply_markup": kb} if kb else {}
+        tg("editMessageText", chat_id=chat_id, message_id=msg_id, text=tx[key].format(**kw), **d)
+
+    def fail_kb(err):
+        """A failed download gets a button: try again, or take the sound when the video is too big."""
+        if source != "bot":
+            return None
+        lid = link_put(url, lang)
+        row = []
+        if err in RETRYABLE or err in ("ig_restricted_retry",):
+            row.append({"text": tx["again_btn"], "callback_data": f"rt:{lid}:{fmt}"})
+        if fmt == "mp4" and err in ("too_big", "too_long", "tg_timeout"):
+            row.append({"text": tx["mp3_btn"], "callback_data": f"m3:{lid}"})
+        return {"inline_keyboard": [row]} if row else None
 
     def ok_log(nbytes, detail=None):
         if kind == "yt":
             persist_cookies()
+            detail = f"{detail or ''} [{_YT.get('mode') or 'proxy'}]".strip()
         log("job_ok", chat_id, lang=lang, platform=kind, fmt=fmt, source=source,
             ms=int((time.time() - t0) * 1000), bytes=nbytes, detail=detail)
         if source == "bot":
@@ -1416,28 +1253,43 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         if source == "bot" and err in RETRYABLE:
             retry_enqueue(chat_id, url, fmt, lang, err)
 
-    def done():
-        """After the media: the status message goes away and a short 'done' note with Share / Support buttons
-        arrives below the file (growth loop). Every 3 days it also asks for support; sponsor line when an ad runs."""
-        body, kb = tx["done"], share_kb(lang, chat_id)
-        if source == "bot" and chan_promo_due(chat_id):
-            body += f"\n\n{tx['chan_line']}"
-            kb = {"inline_keyboard": kb["inline_keyboard"] + [[{"text": tx["chan_btn"],
-                                                                 "url": f"https://t.me/{CHANNEL.lstrip('@')}"}]]}
-        elif source == "bot" and support_due(chat_id):
-            body += f"\n\n{tx['sup_line']}"
-        ad = ad_for(chat_id) if source == "bot" else None
-        if ad:
-            body += f"\n\n📢 {ad['text']}"
-            kb = {"inline_keyboard": kb["inline_keyboard"] + [[{"text": ad["btn"], "url": ad["link"]}]]}
+    def done(cap=""):
+        """The status message goes away. Buttons go right on the media: MP3 (for a video), Share, Support.
+        Occasional lines (our channel every few downloads, support every 3 days, a sponsor) go into its caption.
+        An album cannot carry buttons, so it gets one short note below instead."""
         tg("deleteMessage", chat_id=chat_id, message_id=msg_id)
-        r = tg("sendMessage", chat_id=chat_id, text=body, reply_markup=kb, disable_web_page_preview=True)
+        if source != "bot":
+            return
+        kb = share_kb(lang, chat_id)
+        rows = list(kb["inline_keyboard"])
+        vids = [x for x in SENT if x["t"] in ("video", "document")]
+        if fmt == "mp4" and vids:
+            rows.insert(0, [{"text": tx["mp3_btn"], "callback_data": f"m3:{link_put(url, lang)}"}])
+        extra = ""
+        if chan_promo_due(chat_id):
+            extra = tx["chan_line"]
+            rows.append([{"text": tx["chan_btn"], "url": f"https://t.me/{CHANNEL.lstrip('@')}"}])
+        elif support_due(chat_id):
+            extra = tx["sup_line"]
+        ad = ad_for(chat_id)
+        if ad:
+            extra = (extra + "\n\n" if extra else "") + f"📢 {ad['text']}"
+            rows.append([{"text": ad["btn"], "url": ad["link"]}])
+        kb = {"inline_keyboard": rows}
+        r = {"ok": False}
+        if len(SENT) == 1 and SENT[0].get("mid"):
+            c = cap
+            if extra:
+                c = (cap[:1024 - len(extra) - 2] + "\n\n" + extra) if cap else extra
+            r = tg("editMessageCaption", chat_id=chat_id, message_id=SENT[0]["mid"], caption=c[:1024], reply_markup=kb)
+        if not r.get("ok"):
+            body = tx["done"] + (f"\n\n{extra}" if extra else "")
+            r = tg("sendMessage", chat_id=chat_id, text=body, reply_markup=kb, disable_web_page_preview=True)
         if r.get("ok") and ad:
             log("ad_view", chat_id, detail=ad["id"])
-        if source == "bot":
-            growth_nudge(chat_id, lang)
+        growth_nudge(chat_id, lang)
 
-    def finish(r, nbytes, note=None):
+    def finish(r, nbytes, note=None, cap="", head=""):
         if r.get("uncertain"):
             raise JobError("tg_timeout", detail=f"telegram upload unconfirmed: {r.get('description', '')}; "
                                                 f"{r.get('_size', '?')} B, {r.get('_secs', '?')} s"[:300])
@@ -1449,7 +1301,9 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
                     pass
                 raise JobError("user_blocked", detail=f"telegram upload: {str(r)[:200]}")
             raise JobError("fail", detail=f"telegram upload: {str(r)[:300]}")
-        done()
+        if not str(note or "").startswith("fallback"):
+            cache_put(url, fmt, head)
+        done(cap)
         ok_log(nbytes, detail=note)
 
     def ladder(fn):
@@ -1498,14 +1352,15 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             left = max(30, DEADLINE + 25 - (time.time() - t0))
             r = deliver("sendAudio", "audio", out, left, chat_id=chat_id, caption=cap,
                         title=(res.get("owner") or "Instagram")[:64])
-            finish(r, out.stat().st_size, "ig direct")
+            finish(r, out.stat().st_size, "ig direct", cap, head)
             return True
         if fmt == "mp3":
             tg("sendMessage", chat_id=chat_id, text=tx["photo_only_mp3"])
         status("upload")
         sent = send_by_url(chat_id, items, cap)
         if sent is True:
-            done()
+            cache_put(url, fmt, head)
+            done(cap)
             ok_log(None, detail=f"ig by url: {len(items)} item(s)")
             return True
         if sent == "partial":   # some albums went out; do not resend them
@@ -1536,12 +1391,21 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         status("upload")
         left = max(30, DEADLINE + 25 - (time.time() - t0))
         r = send_media(chat_id, files, cap, left)
-        finish(r, total, f"ig direct: {len(files)} item(s)")
+        finish(r, total, f"ig direct: {len(files)} item(s)", cap, head)
         return True
 
     ig_errs = []
     work = Path(tempfile.mkdtemp(dir=TMP))
     try:
+        hit = cache_get(url, fmt)
+        if hit:
+            hcap = f"{hit.get('head', '')[:300]}\n\n{tx['credit']}".strip()
+            if send_cached(chat_id, hit, hcap):
+                done(hcap)
+                ok_log(None, detail="cache")
+                return
+            SENT.clear()
+            kv_set(media_key(url, fmt), "")     # stale file_id: download afresh
         tools()
         status("checking")
         if kind == "ig" and ig_direct():
@@ -1600,16 +1464,16 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         else:
             r = deliver("sendVideo", "video", path, left, chat_id=chat_id, caption=cap, supports_streaming="true",
                         duration=dur, width=info.get("width") or "", height=info.get("height") or "")
-        finish(r, path.stat().st_size, note)
+        finish(r, path.stat().st_size, note, cap, title)
     except JobError as e:
         if e.key == "user_blocked":   # not our error: the user blocked the bot mid-download
             log("user_blocked", chat_id, lang=lang, platform=kind, source=source, detail=e.detail)
         else:
-            status(e.key, **e.kw)
+            status(e.key, kb=fail_kb(e.key), **e.kw)
             fail_log(e.key, e.detail)
     except Exception as e:  # noqa
         k = classify_error(str(e))
-        status(k)
+        status(k, kb=fail_kb(k))
         fail_log(k, f"unexpected: {repr(e)[:500]}")
     finally:
         shutil.rmtree(work, ignore_errors=True)  # nothing is kept on our side
@@ -1662,12 +1526,19 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
 
     work = Path(tempfile.mkdtemp(dir=TMP))
     try:
+        hit = cache_get(url, "mp4")
+        if hit:
+            if send_cached(chat_id, hit, cap):
+                return ok(None, "cache")
+            SENT.clear()
         tools()
         if kind == "ig":
             res = fetch_story_retry(url) if ig.story_target(url) else ig.fetch(url, cookies_file(), ydl_opts(work))
             items = res["items"]
+            head = (res.get("caption") or "").strip()[:300]
             sent = send_by_url(chat_id, items, cap)
             if sent is True:
+                cache_put(url, "mp4", head)
                 return ok(None, f"by url: {len(items)} item(s)")
             if sent == "partial":
                 raise JobError("fail", detail="by url: only part of the album was accepted")
@@ -1682,6 +1553,8 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
             if not files:
                 raise JobError("too_big", detail=f"all {len(items)} item(s) over the size limit")
             check(send_media(chat_id, files, cap, left()))
+            if len(files) == len(items):
+                cache_put(url, "mp4", head)
             return ok(total, f"upload: {len(files)} of {len(items)} item(s)")
         # YouTube: video only, squeezed under 50 MB
         info = with_ladder(lambda c: probe(url, work, c), kind, t0, lambda k: None)
@@ -1710,6 +1583,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
             tell_owner("tg_timeout", f"youtube {h}p upload unconfirmed {r.get('_size')}B {r.get('_secs')}s: "
                                      f"{str(r.get('description'))[:150]}")
             return
+        cache_put(url, "mp4", (info.get("title") or "")[:200])
         ok(path.stat().st_size, f"youtube {h}p {r.get('_size')}B {r.get('_secs')}s")
     except Exception as e:
         key = getattr(e, "key", None) or classify_error(str(e))
@@ -1743,19 +1617,19 @@ PROFILE = {
          "• Reels, посты, карусели, истории, Shorts и видео YouTube\n• MP4 или MP3 одним нажатием\n"
          "• Работает в группах и в любом чате: @linkster_bot <ссылка>\n"
          "• Telegram Premium: отвечает видео в твоих личных чатах (/business)\n\nПросто пришли ссылку 👇",
-         [("start", "Как пользоваться"), ("business", "Автозагрузка в личных чатах (Premium)"), ("support", "Поддержать бота звёздами ⭐"), ("advertise", "Реклама в боте")]),
+         [("start", "Как пользоваться"), ("business", "Автозагрузка в личных чатах (Premium)"), ("support", "Поддержать бота звёздами ⭐"), ("lang", "Язык / Til / Language 🌐"), ("advertise", "Реклама в боте")]),
     "uz": ("Instagram va YouTube videolarini Telegramga yuklash: Reels, post, rasm, hikoya, Shorts. MP4 va MP3.",
            "📥 Linkster — Instagram va YouTube video va musiqalarini to'g'ridan-to'g'ri Telegramga yuklang.\n\n"
            "• Reels, postlar, karusellar, hikoyalar, Shorts va YouTube videolari\n• Bir bosishda MP4 yoki MP3\n"
            "• Guruhlarda va istalgan chatda ishlaydi: @linkster_bot <havola>\n"
            "• Telegram Premium: shaxsiy chatlarda video bilan javob beradi (/business)\n\nShunchaki havola yuboring 👇",
-           [("start", "Qanday foydalanish"), ("business", "Shaxsiy chatlarda avto-yuklash (Premium)"), ("support", "Botni qo'llab-quvvatlash ⭐"), ("advertise", "Botda reklama")]),
+           [("start", "Qanday foydalanish"), ("business", "Shaxsiy chatlarda avto-yuklash (Premium)"), ("support", "Botni qo'llab-quvvatlash ⭐"), ("lang", "Til / Язык / Language 🌐"), ("advertise", "Botda reklama")]),
     "en": ("Download Instagram and YouTube videos in Telegram: Reels, posts, photos, stories, Shorts. MP4 & MP3.",
            "📥 Linkster — download videos and music from Instagram and YouTube right in Telegram.\n\n"
            "• Reels, posts, carousels, stories, Shorts and YouTube videos\n• MP4 or MP3 in one tap\n"
            "• Works in groups and in any chat: @linkster_bot <link>\n"
            "• Telegram Premium: replies with the video in your private chats (/business)\n\nJust send a link 👇",
-           [("start", "How to use"), ("business", "Auto-download in private chats (Premium)"), ("support", "Support the bot with Stars ⭐"), ("advertise", "Advertise in the bot")]),
+           [("start", "How to use"), ("business", "Auto-download in private chats (Premium)"), ("support", "Support the bot with Stars ⭐"), ("lang", "Language / Язык / Til 🌐"), ("advertise", "Advertise in the bot")]),
 }
 
 
@@ -2007,6 +1881,43 @@ def growth_nudge(uid, lang):
             log("nudge", uid, detail="group")
     except Exception as e:
         trace(f"[nudge] {repr(e)[:150]}")
+
+
+def run_watchdog():
+    """Every 5 minutes (GitHub Actions ping): restart download jobs whose worker never started or died; after a
+    second loss tell the user, with a button to try again. Also warns the owner when downloads start failing."""
+    out = {"restarted": 0, "lost": 0}
+    for j in job_rpc("stale") or []:
+        p = j.get("payload") or {}
+        if j.get("status") == "queued":
+            kick_worker({**p, "attempt": j.get("attempts", 1)})
+            out["restarted"] += 1
+            continue
+        out["lost"] += 1
+        lang = p.get("lang", "ru")
+        tx = T.get(lang, T["ru"])
+        log("job_lost", p.get("chat_id") or p.get("owner"), lang=lang, source=p.get("source") or "bot",
+            detail=str(p.get("url"))[:300])
+        if p.get("mode") == "business":
+            if p.get("source") != "group" and p.get("owner"):
+                tg("sendMessage", chat_id=p["owner"], text=tx["biz_fail"].format(url=p.get("url"), reason=tx["lost"]),
+                   disable_web_page_preview=True)
+            continue
+        kb = {"inline_keyboard": [[{"text": tx["again_btn"],
+                                    "callback_data": f"rt:{link_put(p.get('url'), lang)}:{p.get('fmt', 'mp4')}"}]]}
+        r = tg("editMessageText", chat_id=p.get("chat_id"), message_id=p.get("msg_id"), text=tx["lost"], reply_markup=kb)
+        if not r.get("ok"):
+            tg("sendMessage", chat_id=p.get("chat_id"), text=tx["lost"], reply_markup=kb)
+    st = job_rpc("stats") or {}
+    fail, ok = int(st.get("fail30") or 0), int(st.get("ok30") or 0)
+    out.update(fail30=fail, ok30=ok)
+    if fail >= 4 and fail > ok * 0.4:
+        alert_admin("fail_spike", f"🚨 За 30 минут {fail} ошибок скачивания и {ok} успешных.\nЧаще всего: {st.get('top') or '—'}",
+                    every=2 * 3600)
+    if int(st.get("lost1h") or 0) >= 3:
+        alert_admin("lost_spike", f"🚨 За час потеряно задач: {st.get('lost1h')} — воркер падает или упирается в лимит времени.",
+                    every=2 * 3600)
+    return out
 
 
 def growth_stats():

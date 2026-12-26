@@ -171,13 +171,13 @@ def handle_group(m, text):
         return tg("sendMessage", chat_id=m["chat"]["id"], text=T[lang_of(m["from"])]["group_hi"])
     if m.get("via_bot") or (m.get("from") or {}).get("is_bot"):
         return
-    url, kind = clean_url(text)
-    if not url or (kind == "ig" and not (ig.shortcode(url) or ig.story_target(url))):
-        return
     lang = lang_of(m["from"])
-    core.log("link", m["from"]["id"], lang=lang, platform=kind, fmt="mp4", source="group", **core.who(m["from"]))
-    core.kick_worker({"mode": "business", "bc": None, "chat_id": m["chat"]["id"], "reply_to": m["message_id"],
-                      "url": url, "owner": m["from"]["id"], "lang": lang, "source": "group"})
+    for url, kind in core.all_urls(text, limit=3):
+        if kind == "ig" and not (ig.shortcode(url) or ig.story_target(url)):
+            continue
+        core.log("link", m["from"]["id"], lang=lang, platform=kind, fmt="mp4", source="group", **core.who(m["from"]))
+        core.kick_worker({"mode": "business", "bc": None, "chat_id": m["chat"]["id"], "reply_to": m["message_id"],
+                          "url": url, "owner": m["from"]["id"], "lang": lang, "source": "group"})
 
 
 def handle(u):
@@ -200,8 +200,36 @@ def handle(u):
     if "callback_query" in u:
         cq = u["callback_query"]
         msg = cq.get("message") or {}
-        lang = lang_of(cq["from"])
+        lang = core.user_lang(cq["from"])
         data = cq.get("data", "")
+        if data.startswith("lang:") and data[5:] in T:
+            core.set_user_lang(cq["from"]["id"], data[5:])
+            tg("answerCallbackQuery", callback_query_id=cq["id"])
+            if msg:
+                tg("editMessageText", chat_id=msg["chat"]["id"], message_id=msg["message_id"], text=T[data[5:]]["lang_set"])
+            return tg("sendMessage", chat_id=cq["from"]["id"], text=T[data[5:]]["start"], parse_mode="HTML")
+        if data.startswith(("m3:", "rt:")) and msg:
+            # 🎵 MP3 under a video, or 🔄 Retry under an error: the link is behind a short id
+            parts = data.split(":")
+            it = core.link_get(parts[1])
+            if not it:
+                return tg("answerCallbackQuery", callback_query_id=cq["id"], text=T[lang]["expired"], show_alert=True)
+            fmt = "mp3" if parts[0] == "m3" else (parts[2] if len(parts) > 2 and parts[2] in ("mp3", "mp4") else "mp4")
+            tg("answerCallbackQuery", callback_query_id=cq["id"])
+            chat_id = msg["chat"]["id"]
+            if parts[0] == "rt":
+                # the error message itself becomes the progress message again
+                tg("editMessageText", chat_id=chat_id, message_id=msg["message_id"], text=T[lang]["queue"])
+                sid, reply_to = msg["message_id"], (msg.get("reply_to_message") or {}).get("message_id")
+            else:
+                st = tg("sendMessage", chat_id=chat_id, text=T[lang]["queue"], reply_to_message_id=msg["message_id"])
+                sid, reply_to = (st.get("result") or {}).get("message_id"), msg["message_id"]
+                if not sid:
+                    return
+            core.log("link", chat_id, lang=lang, platform=clean_url(it["url"])[1], fmt=fmt, source="bot",
+                     detail=("retry" if parts[0] == "rt" else "mp3 button"), **core.who(cq.get("from")))
+            return core.kick_worker({"chat_id": chat_id, "msg_id": sid, "url": it["url"], "fmt": fmt, "lang": lang,
+                                     "reply_to": reply_to})
         if data == "sup":
             tg("answerCallbackQuery", callback_query_id=cq["id"])
             core.log("support_open", cq["from"]["id"], lang=lang)
@@ -263,7 +291,8 @@ def handle(u):
     m = u.get("message") or {}
     if not m or "from" not in m:
         return
-    lang, chat = lang_of(m["from"]), m["chat"]["id"]
+    chat = m["chat"]["id"]
+    lang = core.user_lang(m["from"]) if m["chat"].get("type") == "private" else lang_of(m["from"])
     doc = m.get("document")
     if doc and m["from"]["id"] == core.admin_id() and m["chat"]["type"] == "private":
         return handle_cookie_upload(m, doc)
@@ -284,6 +313,11 @@ def handle(u):
     if text.startswith(("/support", "/donate")):
         core.support_ask(chat, lang)
         return core.log("support_open", m["from"]["id"], lang=lang)
+    if text.startswith("/lang"):
+        kb = {"inline_keyboard": [[{"text": "🇷🇺 Русский", "callback_data": "lang:ru"},
+                                   {"text": "🇺🇿 O'zbek", "callback_data": "lang:uz"},
+                                   {"text": "🇬🇧 English", "callback_data": "lang:en"}]]}
+        return tg("sendMessage", chat_id=chat, text=T[lang]["lang_ask"], reply_markup=kb)
     if text.startswith("/business"):
         tg("sendMessage", chat_id=chat, text=T[lang]["biz_help"], parse_mode="HTML")
         return
@@ -344,9 +378,18 @@ def handle(u):
     if not url:
         tg("sendMessage", chat_id=chat, text=T[lang][kind], reply_to_message_id=m["message_id"])
         return
-    kb = {"inline_keyboard": [[{"text": T[lang]["mp4"], "callback_data": "d:mp4"},
-                               {"text": T[lang]["mp3"], "callback_data": "d:mp3"}]]}
-    tg("sendMessage", chat_id=chat, text=T[lang]["choose"], reply_to_message_id=m["message_id"], reply_markup=kb)
+    # straight to the video: no format question. 🎵 MP3 is a button on the finished video.
+    links = core.all_urls(text)
+    if len(links) > 1:
+        tg("sendMessage", chat_id=chat, text=T[lang]["many"].format(n=len(links)), reply_to_message_id=m["message_id"])
+    for u_, k_ in links:
+        st = tg("sendMessage", chat_id=chat, text=T[lang]["queue"], reply_to_message_id=m["message_id"])
+        sid = (st.get("result") or {}).get("message_id")
+        if not sid:
+            continue
+        core.kick_worker({"chat_id": chat, "msg_id": sid, "url": u_, "fmt": "mp4", "lang": lang,
+                          "reply_to": m["message_id"]})
+        core.log("link", m["from"]["id"], lang=lang, platform=k_, fmt="mp4", source="bot", **core.who(m["from"]))
 
 
 class handler(BaseHTTPRequestHandler):

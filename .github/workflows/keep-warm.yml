@@ -1,4 +1,4 @@
-name: Keep the bot warm
+name: Keep the bot warm + watchdog
 # Python on Vercel takes ~4 s to start after idling; a ping every 5 minutes keeps replies instant.
 on:
   schedule:
@@ -12,3 +12,4 @@ jobs:
       - run: |
           curl -fsS --max-time 20 https://linkster-bot.vercel.app/api/webhook -o /dev/null || true
           curl -fsS --max-time 20 https://linkster-bot.vercel.app/api/app -o /dev/null || true
+          curl -fsS --max-time 25 "https://linkster-bot.vercel.app/api/keepalive?watch=1" || true

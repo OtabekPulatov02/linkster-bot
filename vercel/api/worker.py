@@ -10,6 +10,9 @@ class handler(BaseHTTPRequestHandler):
         p = json.loads(self.rfile.read(n) or b"{}")
         if p.get("secret") != core.SECRET:
             self.send_response(403); self.end_headers(); return
+        jid = p.get("job_id")
+        if jid:
+            core.job_rpc("set", jid, status="running")
         try:
             if p.get("mode") == "chan_fix":
                 core.kv_set("chan_btn_fixed", "")
@@ -37,4 +40,6 @@ class handler(BaseHTTPRequestHandler):
                               p.get("reply_to"))
         except Exception as e:
             print("worker error", repr(e))
+        if jid:
+            core.job_rpc("set", jid, status="done")   # handled: the user got the media or an explained error
         self.send_response(200); self.end_headers(); self.wfile.write(b"done")
