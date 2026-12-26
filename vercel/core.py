@@ -1179,8 +1179,21 @@ CLIENT_LADDER = [None, ["web_embedded"], ["tv"], ["web_safari"], ["mweb"], ["and
 _PROXY = {"sid": None}
 
 
+def tmp_janitor(max_age=900):
+    """A worker killed at its time limit never reaches its cleanup, and a warm instance keeps /tmp (512 MB):
+    leftovers from such jobs once filled the disk ("No space left on device"). Old job folders go first."""
+    now = time.time()
+    for d in TMP.iterdir():
+        try:
+            if d.is_dir() and d.name.startswith("tmp") and now - d.stat().st_mtime > max_age:
+                shutil.rmtree(d, ignore_errors=True)
+        except OSError:
+            pass
+
+
 def new_job_state():
-    """Per job: fresh sticky IP, stored login on, no remembered client."""
+    """Per job: fresh sticky IP, stored login on, no remembered client; old /tmp leftovers removed."""
+    tmp_janitor()
     _YT.update({"nocookies": False}); _YT.pop("client", None)
     new_proxy_session()
 
@@ -1241,7 +1254,7 @@ def ydl_opts(outdir: Path, client=None, extra=None):
     o = {"outtmpl": str(outdir / "%(id)s.%(ext)s"), "noplaylist": True, "quiet": True, "no_warnings": True, "noprogress": True,
          "restrictfilenames": True, "retries": 3, "fragment_retries": 3, "socket_timeout": 25,
          "concurrent_fragment_downloads": 6, "ffmpeg_location": str(TMP),
-         "js_runtimes": {"quickjs": {"path": qjs}}, "max_filesize": 400 * 1024 * 1024}
+         "js_runtimes": {"quickjs": {"path": qjs}}, "max_filesize": 150 * 1024 * 1024}
     if client:
         o["extractor_args"] = {"youtube": {"player_client": client}}
     if proxy():
