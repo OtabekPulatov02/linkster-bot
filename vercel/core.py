@@ -1677,7 +1677,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
         dur = int(info.get("duration") or 0)
         if dur > MAX_DURATION:
             raise JobError("too_long")
-        h = pick_height(info)
+        h = min(pick_height(info), 720)   # in private chats speed matters more than 1080p: smaller file, quick upload
         while True:
             path = with_ladder(lambda c: download_video(url, work, c, h), kind, t0, lambda k: None)
             if path.stat().st_size <= MAX_BYTES:
@@ -1692,7 +1692,12 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
         r = deliver("sendVideo", "video", path, left(), chat_id=chat_id, caption=cap, supports_streaming="true", duration=dur,
                     width=info.get("width") or "", height=info.get("height") or "")
         check(r)
-        ok(path.stat().st_size, f"youtube {h}p")
+        if r.get("uncertain") and not r.get("ok"):
+            # Telegram did not confirm in time: the video may or may not have reached the chat — tell the owner
+            tell_owner("tg_timeout", f"youtube {h}p upload unconfirmed {r.get('_size')}B {r.get('_secs')}s: "
+                                     f"{str(r.get('description'))[:150]}")
+            return
+        ok(path.stat().st_size, f"youtube {h}p {r.get('_size')}B {r.get('_secs')}s")
     except Exception as e:
         key = getattr(e, "key", None) or classify_error(str(e))
         if key not in tx:
