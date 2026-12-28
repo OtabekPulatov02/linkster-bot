@@ -358,7 +358,7 @@ def shrink_video(src: Path, out: Path, limit=MAX_BYTES, budget=150):
 def fetch_story_retry(url, tries=3):
     """Stories need the session; Instagram throttles some residential IPs (429), so try a few fresh ones."""
     import ig
-    errs = []
+    errs, last = [], "blocked"
     for n in range(tries if proxy() else 1):
         if n:
             new_proxy_session()
@@ -366,9 +366,10 @@ def fetch_story_retry(url, tries=3):
             return ig.fetch_story(url, cookies_file(), proxy())
         except ig.IGError as e:
             errs.append(e.detail)
-            if e.key != "blocked":
+            if e.key not in ("blocked", "ig_hiccup"):
                 raise
-    raise ig.IGError("blocked", " || ".join(errs)[:900])
+            last = e.key
+    raise ig.IGError(last, " || ".join(errs)[:900])
 
 
 def job_rpc(op, jid=None, **p):
@@ -1464,7 +1465,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             try:
                 res = fetch_story_retry(url)
             except ig.IGError as e:   # yt-dlp needs the same login, so no point falling back to it
-                raise JobError(e.key if e.key in ("story_login", "story_gone", "private", "blocked") else "fail",
+                raise JobError(e.key if e.key in ("story_login", "story_gone", "private", "blocked", "ig_hiccup") else "fail",
                                detail=f"story: {e.detail}")
         else:
             try:
@@ -2068,7 +2069,7 @@ def run_watchdog():
 
 ERR_RU = {"busy": "сервер занят", "login": "YouTube не пускает (вход/бот-защита)", "fail": "не скачалось",
           "timeout": "не успел по времени", "tg_timeout": "Telegram не принял файл вовремя", "too_big": "слишком большой",
-          "private": "приватное/удалено", "ig_rate": "Instagram ограничил запросы", "lost": "задача потерялась"}
+          "private": "приватное/удалено", "ig_hiccup": "сбой Instagram (дана кнопка «Повторить»)", "ig_rate": "Instagram ограничил запросы", "lost": "задача потерялась"}
 
 
 def problems_digest():
@@ -2171,7 +2172,7 @@ def weekly_report():
 # so they stay out of error statistics, alerts and retry reminders.
 REFUSED = {"too_long", "ig_audio", "ig_profile", "live", "no_video", "no_audio", "story_gone"}
 
-RETRYABLE = {"login", "blocked", "fail", "timeout", "tg_timeout", "busy"}
+RETRYABLE = {"login", "blocked", "fail", "timeout", "tg_timeout", "busy", "ig_hiccup"}
 RETRY_AFTER, RETRY_STALE = 2 * 3600, 24 * 3600
 
 

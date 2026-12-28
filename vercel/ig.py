@@ -369,7 +369,7 @@ def fetch_story(url, cookie_path=None, proxy=None):
         media = [m for m in media if str(m.get("pk")) == sid or str(m.get("id", "")).split("_")[0] == sid]
     if not media:
         if hiccup:   # Instagram stumbled on the direct lookup: retry on a fresh IP rather than call it gone
-            raise IGError("blocked", " | ".join(errs + [f"{reel_id}: no items with id {sid}"]))
+            raise IGError("ig_hiccup", " | ".join(errs + [f"{reel_id}: no items with id {sid}"]))
         raise IGError("story_gone", f"{reel_id}: no items{' with id ' + sid if sid else ''}")
     items = []
     for m in media:
