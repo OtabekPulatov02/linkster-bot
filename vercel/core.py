@@ -2169,7 +2169,7 @@ def weekly_report():
 # none if they already got the video, none for permanent errors (private post, too long, ...).
 # Not errors: the bot declined by its own rules or the link is not downloadable media. Logged as "job_refused",
 # so they stay out of error statistics, alerts and retry reminders.
-REFUSED = {"too_long", "ig_audio", "ig_profile", "live", "no_video", "no_audio"}
+REFUSED = {"too_long", "ig_audio", "ig_profile", "live", "no_video", "no_audio", "story_gone"}
 
 RETRYABLE = {"login", "blocked", "fail", "timeout", "tg_timeout", "busy"}
 RETRY_AFTER, RETRY_STALE = 2 * 3600, 24 * 3600

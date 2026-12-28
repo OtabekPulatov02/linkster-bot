@@ -305,7 +305,7 @@ def fetch_story(url, cookie_path=None, proxy=None):
         raise IGError("story_login", "no instagram session in cookies")
     kind, ref, sid = t
     owner = ref if kind == "user" else ""
-    errs = []
+    errs, hiccup = [], False
     if sid:
         # a single story: ask for that media directly (web, then the app endpoint); no username lookup,
         # which Instagram rate-limits hard for servers
@@ -320,9 +320,15 @@ def fetch_story(url, cookie_path=None, proxy=None):
                     owner = owner or ((media[0].get("user") or {}).get("username") or "")
                     return {"items": items, "caption": "", "owner": owner, "story": True}
                 msg = str(info.get("message") or "")
-                if any(w in msg.lower() for w in ("sorry", "unavailable", "not available", "deleted", "expired")):
+                low = msg.lower()
+                # "We're sorry, but something went wrong. Please try again." is Instagram's generic hiccup, not a
+                # verdict on the story: keep going (app endpoint, then the owner's story tray)
+                transient = any(w in low for w in ("something went wrong", "try again", "please wait", "rate"))
+                if not transient and any(w in low for w in ("unavailable", "not available", "deleted", "expired",
+                                                            "doesn't exist", "does not exist", "not found")):
                     # Instagram said plainly that this story is gone (expired or deleted): no point in more lookups
                     raise IGError("story_gone", f"media {sid}: {msg[:80]}")
+                hiccup = hiccup or transient
                 errs.append(f"media info {'app' if mobile else 'web'}: no items "
                             f"(status={info.get('status')} msg={msg[:60]} keys={list(info)[:6]})")
             except IGError as e:
@@ -362,6 +368,8 @@ def fetch_story(url, cookie_path=None, proxy=None):
     if sid:
         media = [m for m in media if str(m.get("pk")) == sid or str(m.get("id", "")).split("_")[0] == sid]
     if not media:
+        if hiccup:   # Instagram stumbled on the direct lookup: retry on a fresh IP rather than call it gone
+            raise IGError("blocked", " | ".join(errs + [f"{reel_id}: no items with id {sid}"]))
         raise IGError("story_gone", f"{reel_id}: no items{' with id ' + sid if sid else ''}")
     items = []
     for m in media:
