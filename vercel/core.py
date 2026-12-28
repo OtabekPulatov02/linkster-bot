@@ -1552,8 +1552,10 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
     def ok(nbytes, detail):
         if kind == "yt":
             persist_cookies()
+        mids = ",".join(str(x.get("mid")) for x in SENT if x.get("mid"))   # where it landed, for "I don't see it" checks
         log("job_ok", owner_id, lang=lang, platform=kind, fmt="mp4", source=source, bytes=nbytes,
-            ms=int((time.time() - t0) * 1000), detail=f"business {url}: {detail}"[:600])
+            ms=int((time.time() - t0) * 1000),
+            detail=f"business {url}: {detail} | chat {chat_id} msg {mids or '?'} reply_to {reply_to}"[:600])
 
     def tell_owner(key, detail):
         reason = tx.get(key, tx["fail"]).format(svc=svc, m=MAX_DURATION // 60, n="?")
