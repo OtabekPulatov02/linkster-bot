@@ -1272,7 +1272,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             alert_admin("yt_login", cookies_dead_text())
         if err == "story_login":
             alert_admin("ig_session", IG_COOKIES_NEEDED, every=24 * 3600)
-        log("job_fail", chat_id, lang=lang, platform=kind, fmt=fmt, source=source,
+        log("job_refused" if err in REFUSED else "job_fail", chat_id, lang=lang, platform=kind, fmt=fmt, source=source,
             ms=int((time.time() - t0) * 1000), err=err, detail=detail)
         if source == "bot" and err in RETRYABLE:
             retry_enqueue(chat_id, url, fmt, lang, err)
@@ -1536,7 +1536,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
         if not group:                # in groups failures stay silent
             tg("sendMessage", chat_id=owner_id, text=tx["biz_fail"].format(url=url, reason=reason),
                disable_web_page_preview=True)
-        log("job_fail", owner_id, lang=lang, platform=kind, fmt="mp4", source=source, err=key,
+        log("job_refused" if key in REFUSED else "job_fail", owner_id, lang=lang, platform=kind, fmt="mp4", source=source, err=key,
             ms=int((time.time() - t0) * 1000), detail=f"business {url}: {detail}"[:600])
 
     def left():
@@ -1980,6 +1980,10 @@ def weekly_report():
 # A download that failed for a temporary reason (bot wall, block, timeout) is queued; 2+ hours later the
 # person gets one message with a button that runs it again. At most one reminder per person per day,
 # none if they already got the video, none for permanent errors (private post, too long, ...).
+# Not errors: the bot declined by its own rules or the link is not downloadable media. Logged as "job_refused",
+# so they stay out of error statistics, alerts and retry reminders.
+REFUSED = {"too_long", "ig_audio", "ig_profile", "live", "no_video", "no_audio"}
+
 RETRYABLE = {"login", "blocked", "fail", "timeout", "tg_timeout", "busy"}
 RETRY_AFTER, RETRY_STALE = 2 * 3600, 24 * 3600
 
@@ -2119,7 +2123,7 @@ def run_inline_yt(inline_id, vid, lang, uid=None):
         key = getattr(e, "key", None) or classify_error(str(e))
         key = key if key in tx else "fail"
         tg("editMessageText", inline_message_id=inline_id, text=tx[key], disable_web_page_preview=True)
-        log("job_fail", uid, lang=lang, platform="yt", fmt="mp4", source="inline", err=key,
+        log("job_refused" if key in REFUSED else "job_fail", uid, lang=lang, platform="yt", fmt="mp4", source="inline", err=key,
             detail=getattr(e, "detail", None) or repr(e)[:300])
         return f"fail {key}"
     finally:
