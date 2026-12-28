@@ -696,11 +696,14 @@ TEST_VIDEO = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
 def youtube_check():
     """One quick YouTube probe with the current cookies. Returns (ok, detail)."""
     tools()
+    d = Path(tempfile.mkdtemp(dir=TMP))
     try:
-        info = probe(TEST_VIDEO, Path(tempfile.mkdtemp(dir=TMP)), None)
+        info = probe(TEST_VIDEO, d, None)
         return True, f"OK: {info.get('title')} ({len(info.get('formats') or [])} formats)"
     except Exception as e:
         return False, f"{classify_error(str(e))}: {str(e)[:200]}"
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def instagram_check():
@@ -885,8 +888,10 @@ def tmp_janitor(max_age=900):
     now = time.time()
     for d in TMP.iterdir():
         try:
-            if d.is_dir() and d.name.startswith("tmp") and now - d.stat().st_mtime > max_age:
-                shutil.rmtree(d, ignore_errors=True)
+            if d.is_dir() and d.name.startswith("tmp"):
+                newest = max([d.stat().st_mtime] + [f.stat().st_mtime for f in d.rglob("*")])
+                if now - newest > max_age:
+                    shutil.rmtree(d, ignore_errors=True)
         except OSError:
             pass
 
@@ -1117,15 +1122,31 @@ def download_video(url, outdir, client, height):
     return max(files, key=lambda f: f.stat().st_size)
 
 
+def tmp_report():
+    """What is filling /tmp: the biggest entries, for the error log."""
+    sizes = []
+    for d in TMP.iterdir():
+        try:
+            n = d.stat().st_size if d.is_file() else sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
+            sizes.append((n, d.name, int(time.time() - d.stat().st_mtime)))
+        except OSError:
+            pass
+    sizes.sort(reverse=True)
+    return ", ".join(f"{name} {n // 2**20}MB/{age}s" for n, name, age in sizes[:6])
+
+
 def disk_guard(need_bytes, wait=90):
     """/tmp is 512 MB and shared by jobs running side by side in one instance: wait for room, else give up
     with a 'busy' error (the user gets a Retry button) instead of failing half way with a full disk."""
     t = time.time()
+    if shutil.disk_usage(TMP).free < need_bytes + 40 * 1024 * 1024:
+        tmp_janitor(max_age=180)     # short of room: drop job folders nobody has touched for 3 minutes
     while shutil.disk_usage(TMP).free < need_bytes + 40 * 1024 * 1024:
         if time.time() - t > wait:
             raise JobError("busy", detail=f"disk: need {need_bytes // 2**20} MB, "
-                                          f"free {shutil.disk_usage(TMP).free // 2**20} MB")
+                                          f"free {shutil.disk_usage(TMP).free // 2**20} MB | {tmp_report()}")
         time.sleep(5)
+        tmp_janitor(max_age=180)
 
 
 def download_audio(url, outdir, client, kbps):
