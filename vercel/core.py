@@ -978,6 +978,7 @@ def html_escape(t):
 
 def ydl_opts(outdir: Path, client=None, extra=None):
     ff, qjs = tools()
+    disk_check_once()
     o = {"outtmpl": str(outdir / "%(id)s.%(ext)s"), "noplaylist": True, "quiet": True, "no_warnings": True, "noprogress": True,
          "restrictfilenames": True, "retries": 3, "fragment_retries": 3, "socket_timeout": 25,
          "concurrent_fragment_downloads": 6, "ffmpeg_location": ff,
@@ -1110,23 +1111,51 @@ def probe(url, outdir, client):
     return info
 
 
-def pick_height(info, cap=MAX_BYTES):
+HEIGHTS = (1080, 720, 480, 360, 240, 144)
+
+
+def est_size(info, h):
+    """Estimated bytes of the best video <= h plus sound, or None when YouTube gives no sizes."""
     dur = info.get("duration") or 0
     fm = info.get("formats") or []
     ab = max([f.get("abr") or f.get("tbr") or 0 for f in fm if f.get("vcodec") == "none"] or [128])
-    for h in (1080, 720, 480, 360, 240, 144):
-        vs = [f for f in fm if f.get("vcodec") not in (None, "none") and (f.get("height") or 0) <= h]
-        if not vs:
+    vs = [f for f in fm if f.get("vcodec") not in (None, "none") and (f.get("height") or 0) <= h]
+    if not vs:
+        return None
+    v = max(vs, key=lambda f: (f.get("height") or 0, f.get("tbr") or 0))
+    size = v.get("filesize") or v.get("filesize_approx")
+    if not size and v.get("tbr") and dur:
+        size = (v["tbr"] + ab) * 1000 / 8 * dur
+    elif size and v.get("acodec") in (None, "none"):
+        size += ab * 1000 / 8 * dur
+    return size
+
+
+def pick_height(info, cap=MAX_BYTES):
+    fm = info.get("formats") or []
+    for h in HEIGHTS:
+        if not [f for f in fm if f.get("vcodec") not in (None, "none") and (f.get("height") or 0) <= h]:
             continue
-        v = max(vs, key=lambda f: (f.get("height") or 0, f.get("tbr") or 0))
-        size = v.get("filesize") or v.get("filesize_approx")
-        if not size and v.get("tbr") and dur:
-            size = (v["tbr"] + ab) * 1000 / 8 * dur
-        elif size and v.get("acodec") in (None, "none"):
-            size += ab * 1000 / 8 * dur
+        size = est_size(info, h)
         if size is None or size <= cap * 0.95:
             return h
     return 720 if not fm or not any(f.get('height') for f in fm) else 144
+
+
+def disk_need(info, h):
+    """Room a video download takes: video and sound arrive as two files and are merged into a third."""
+    size = est_size(info, h)
+    return int(min(2 * MAX_BYTES, max(25 * 2**20, 2.2 * size))) if size else 2 * MAX_BYTES
+
+
+def fit_height(info, h):
+    """Never refuse for lack of disk while a lower quality fits: drop the height until the download fits."""
+    room = disk_room()
+    options = [y for y in HEIGHTS if y <= h] or [h]
+    for x in options:
+        if disk_need(info, x) <= room:
+            return x
+    return options[-1]   # nothing fits right now: the smallest has the best chance once room frees up
 
 
 def download_video(url, outdir, client, height):
@@ -1142,7 +1171,45 @@ def download_video(url, outdir, client, height):
     return max(files, key=lambda f: f.stat().st_size)
 
 
-RESTART = {"now": False}
+import threading
+_DISK_LOCK = threading.Lock()
+_RESERVED = {}          # thread id -> bytes promised to a running download, not yet written
+
+
+def disk_room():
+    """Free /tmp minus room promised to other jobs of this instance, minus a 40 MB safety margin."""
+    with _DISK_LOCK:
+        others = sum(v for k, v in _RESERVED.items() if k != threading.get_ident())
+    return shutil.disk_usage(TMP).free - others - 40 * 2**20
+
+
+def disk_alert(why):
+    """Tell the owner when a job had to give up for lack of disk: with the fixes this should never happen."""
+    try:
+        alert_admin("disk_busy", f"💽 Не хватило места на диске сервера ({why}). Свободно "
+                    f"{shutil.disk_usage(TMP).free // 2**20} МБ. Что занято: {tmp_report()}", every=3 * 3600)
+    except Exception:
+        pass
+
+
+_DISK_SEEN = {"done": False}
+
+
+def disk_check_once():
+    """First job of each server instance: record how much room it starts with; warn early if it's too little."""
+    if _DISK_SEEN["done"]:
+        return
+    _DISK_SEEN["done"] = True
+    free = shutil.disk_usage(TMP).free // 2**20
+    log("disk", None, detail=f"free {free} MB | {tmp_report()}"[:600])
+    if free < 220:
+        alert_admin("disk_low", f"💽 Новый сервер стартовал всего с {free} МБ свободного места: {tmp_report()}",
+                    every=6 * 3600)
+
+
+def disk_release():
+    with _DISK_LOCK:
+        _RESERVED.pop(threading.get_ident(), None)
 
 
 def tmp_report():
@@ -1162,15 +1229,17 @@ def disk_guard(need_bytes, wait=90):
     """/tmp is 512 MB and shared by jobs running side by side in one instance: wait for room, else give up
     with a 'busy' error (the user gets a Retry button) instead of failing half way with a full disk."""
     t = time.time()
-    if shutil.disk_usage(TMP).free < need_bytes + 40 * 1024 * 1024:
+    if disk_room() < need_bytes:
         tmp_janitor(max_age=180)     # short of room: drop job folders nobody has touched for 3 minutes
-    while shutil.disk_usage(TMP).free < need_bytes + 40 * 1024 * 1024:
+    while disk_room() < need_bytes:
         if time.time() - t > wait:
-            RESTART["now"] = True     # this instance's disk is stuck full: let the worker end the process
+            disk_alert(f"need {need_bytes // 2**20} MB")
             raise JobError("busy", detail=f"disk: need {need_bytes // 2**20} MB, "
                                           f"free {shutil.disk_usage(TMP).free // 2**20} MB | {tmp_report()}")
         time.sleep(5)
         tmp_janitor(max_age=180)
+    with _DISK_LOCK:
+        _RESERVED[threading.get_ident()] = need_bytes
 
 
 def download_audio(url, outdir, client, kbps):
@@ -1502,8 +1571,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
                 if path.stat().st_size > MAX_BYTES:
                     raise JobError("too_big")
         else:
-            h = pick_height(info)
-            disk_guard(2 * MAX_BYTES)   # video + sound before merging
+            h = fit_height(info, pick_height(info))
+            disk_guard(disk_need(info, h))   # video + sound before merging
             while True:
                 path = ladder(lambda c: download_video(url, work, c, h))
                 if path.stat().st_size <= MAX_BYTES:
@@ -1543,6 +1612,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         status(k, kb=fail_kb(k))
         fail_log(k, f"unexpected: {repr(e)[:500]}")
     finally:
+        disk_release()
         shutil.rmtree(work, ignore_errors=True)  # nothing is kept on our side
 
 
@@ -1632,7 +1702,8 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
         dur = int(info.get("duration") or 0)
         if dur > MAX_DURATION:
             raise JobError("too_long")
-        h = min(pick_height(info), 720)   # in private chats speed matters more than 1080p: smaller file, quick upload
+        h = fit_height(info, min(pick_height(info), 720))   # private chats: speed over 1080p
+        disk_guard(disk_need(info, h))
         while True:
             path = with_ladder(lambda c: download_video(url, work, c, h), kind, t0, lambda k: None)
             if path.stat().st_size <= MAX_BYTES:
@@ -1665,7 +1736,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
         if key == "story_login":
             alert_admin("ig_session", IG_COOKIES_NEEDED, every=24 * 3600)
     finally:
-        BIZ.clear(); REPLY.clear()
+        BIZ.clear(); REPLY.clear(); disk_release()
         shutil.rmtree(work, ignore_errors=True)
 
 
@@ -2136,7 +2207,8 @@ def run_inline_yt(inline_id, vid, lang, uid=None):
             dur = int(info.get("duration") or 0)
             if dur > MAX_DURATION:
                 raise JobError("too_long")
-            h = pick_height(info)
+            h = fit_height(info, pick_height(info))
+            disk_guard(disk_need(info, h))
             while True:
                 path = with_ladder(lambda c: download_video(url, work, c, h), "yt", t0, lambda k: None)
                 if path.stat().st_size <= MAX_BYTES:
@@ -2174,4 +2246,5 @@ def run_inline_yt(inline_id, vid, lang, uid=None):
             detail=getattr(e, "detail", None) or repr(e)[:300])
         return f"fail {key}"
     finally:
+        disk_release()
         shutil.rmtree(work, ignore_errors=True)
