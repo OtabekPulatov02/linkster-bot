@@ -313,7 +313,7 @@ def send_by_url(chat_id, items, caption):
 
 
 def to_mp3(src: Path, out: Path, kbps):
-    r = subprocess.run([str(TMP / "ffmpeg"), "-y", "-i", str(src), "-vn", "-codec:a", "libmp3lame",
+    r = subprocess.run([ffmpeg(), "-y", "-i", str(src), "-vn", "-codec:a", "libmp3lame",
                         "-b:a", f"{kbps}k", str(out)], capture_output=True, timeout=200)
     if r.returncode != 0 or not out.exists():
         err = r.stderr[-300:].decode(errors='ignore')
@@ -331,7 +331,7 @@ def to_mp3(src: Path, out: Path, kbps):
 
 def media_duration(src: Path):
     """Seconds, read from ffmpeg's banner (no ffprobe in the bundle)."""
-    r = subprocess.run([str(TMP / "ffmpeg"), "-i", str(src)], capture_output=True, timeout=30)
+    r = subprocess.run([ffmpeg(), "-i", str(src)], capture_output=True, timeout=30)
     m = re.search(rb"Duration: (\d+):(\d+):(\d+\.\d+)", r.stderr)
     return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0.0
 
@@ -346,7 +346,7 @@ def shrink_video(src: Path, out: Path, limit=MAX_BYTES, budget=150):
     v_kbps = total_kbps - 96
     if v_kbps < 250:          # would be unwatchable
         raise JobError("too_big", detail=f"shrink: {dur:.0f}s needs {v_kbps} kbps")
-    cmd = [str(TMP / "ffmpeg"), "-y", "-i", str(src), "-vf", "scale='min(720,iw)':-2", "-c:v", "libx264",
+    cmd = [ffmpeg(), "-y", "-i", str(src), "-vf", "scale='min(720,iw)':-2", "-c:v", "libx264",
            "-preset", "veryfast", "-b:v", f"{v_kbps}k", "-maxrate", f"{int(v_kbps * 1.3)}k",
            "-bufsize", f"{v_kbps * 2}k", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(out)]
     r = subprocess.run(cmd, capture_output=True, timeout=budget)
@@ -460,7 +460,20 @@ def verify_init_data(init_data: str, max_age=86400):
 
 
 # ---------- tools ----------
+_TOOLS = {}
+
+
 def _exe(src: Path, name: str) -> str:
+    """Run the binary where it already is. A copy in /tmp cost 164 MB of the 512 MB disk (ffmpeg), and with the
+    runtime deps (~230 MB, also in /tmp) that left too little room for one video. Copy only if it can't be run."""
+    if os.access(src, os.X_OK):
+        return str(src)
+    try:
+        src.chmod(src.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        if os.access(src, os.X_OK):
+            return str(src)
+    except OSError:
+        pass
     dst = TMP / name
     if not dst.exists():
         shutil.copy(src, dst)
@@ -469,10 +482,17 @@ def _exe(src: Path, name: str) -> str:
 
 
 def tools():
-    import imageio_ffmpeg
-    ff = _exe(Path(imageio_ffmpeg.get_ffmpeg_exe()), "ffmpeg")
-    qjs = _exe(HERE / "bin" / "qjs", "qjs")
-    return ff, qjs
+    if not _TOOLS:
+        import imageio_ffmpeg
+        _TOOLS["ff"] = _exe(Path(imageio_ffmpeg.get_ffmpeg_exe()), "ffmpeg")
+        _TOOLS["qjs"] = _exe(HERE / "bin" / "qjs", "qjs")
+        if _TOOLS["ff"] != str(TMP / "ffmpeg"):
+            (TMP / "ffmpeg").unlink(missing_ok=True)      # an old copy from before this change
+    return _TOOLS["ff"], _TOOLS["qjs"]
+
+
+def ffmpeg():
+    return tools()[0]
 
 
 # ---------- small key-value store in Supabase (cookies, alert throttling) ----------
@@ -960,7 +980,7 @@ def ydl_opts(outdir: Path, client=None, extra=None):
     ff, qjs = tools()
     o = {"outtmpl": str(outdir / "%(id)s.%(ext)s"), "noplaylist": True, "quiet": True, "no_warnings": True, "noprogress": True,
          "restrictfilenames": True, "retries": 3, "fragment_retries": 3, "socket_timeout": 25,
-         "concurrent_fragment_downloads": 6, "ffmpeg_location": str(TMP),
+         "concurrent_fragment_downloads": 6, "ffmpeg_location": ff,
          "js_runtimes": {"quickjs": {"path": qjs}}, "max_filesize": 150 * 1024 * 1024}
     if client:
         o["extractor_args"] = {"youtube": {"player_client": client}}
