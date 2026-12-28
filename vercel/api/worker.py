@@ -40,6 +40,8 @@ class handler(BaseHTTPRequestHandler):
                               p.get("reply_to"))
         except Exception as e:
             print("worker error", repr(e))
+            core.log("crash", p.get("chat_id") or p.get("owner"), source=p.get("mode") or "worker",
+                     detail=f"worker {p.get('mode') or 'job'}: {repr(e)[:400]}")
         if jid:
             core.job_rpc("set", jid, status="done")   # handled: the user got the media or an explained error
         self.send_response(200); self.end_headers(); self.wfile.write(b"done")

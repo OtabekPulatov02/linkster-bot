@@ -12,4 +12,5 @@ jobs:
       - run: |
           curl -fsS --max-time 20 https://linkster-bot.vercel.app/api/webhook -o /dev/null || true
           curl -fsS --max-time 20 https://linkster-bot.vercel.app/api/app -o /dev/null || true
-          curl -fsS --max-time 25 "https://linkster-bot.vercel.app/api/keepalive?watch=1" || true
+          # no "|| true" here: if the watchdog fails twice, the run fails and GitHub emails the owner
+          curl -fsS --max-time 25 --retry 1 "https://linkster-bot.vercel.app/api/keepalive?watch=1"

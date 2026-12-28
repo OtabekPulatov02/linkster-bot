@@ -447,4 +447,5 @@ class handler(BaseHTTPRequestHandler):
             handle(json.loads(self.rfile.read(n) or b"{}"))
         except Exception as e:
             print("webhook error", repr(e))
+            core.log("crash", None, source="webhook", detail=f"webhook: {repr(e)[:400]}")
         self._ok()

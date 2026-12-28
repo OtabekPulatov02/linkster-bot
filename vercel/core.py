@@ -2057,7 +2057,76 @@ def run_watchdog():
     if int(st.get("lost1h") or 0) >= 3:
         alert_admin("lost_spike", f"🚨 За час потеряно задач: {st.get('lost1h')} — воркер падает или упирается в лимит времени.",
                     every=2 * 3600)
+    for check in (problems_digest, webhook_check, health_due):
+        try:
+            out[check.__name__] = check()
+        except Exception as e:
+            out[check.__name__] = repr(e)[:100]
+    kv_set("watch_last", str(time.time()))     # the daily cron checks this: a silent watchdog is a problem too
     return out
+
+
+ERR_RU = {"busy": "сервер занят", "login": "YouTube не пускает (вход/бот-защита)", "fail": "не скачалось",
+          "timeout": "не успел по времени", "tg_timeout": "Telegram не принял файл вовремя", "too_big": "слишком большой",
+          "private": "приватное/удалено", "ig_rate": "Instagram ограничил запросы", "lost": "задача потерялась"}
+
+
+def problems_digest():
+    """Every 5 min: each failed or lost download since the last check goes to the owner right away, with who it
+    hit and why, so the owner knows before anyone complains."""
+    aid = admin_id()
+    last = float((kv_get("probs_last") or {}).get("v") or 0) or time.time() - 600
+    now = time.time()
+    from datetime import datetime, timezone
+    rows = _rpc("linkster_problems_since",
+                p_since=datetime.fromtimestamp(last, timezone.utc).isoformat()) or []
+    kv_set("probs_last", str(now))
+    if not rows or not aid:
+        return len(rows)
+    lines = [f"🔴 <b>Проблемы за последние минуты: {len(rows)}</b>"]
+    for r in rows[:15]:
+        name = " ".join(x for x in (r.get("first_name"), r.get("last_name")) if x) or f"id {r.get('user_id')}"
+        nick = f" @{r['username']}" if r.get("username") else ""
+        t = datetime.fromisoformat(r["ts"]).astimezone(timezone.utc).timestamp() + 5 * 3600
+        when = time.strftime("%H:%M", time.gmtime(t))
+        what = "потеряна задача" if r["kind"] == "job_lost" else "сбой кода" if r["kind"] == "crash" else \
+            ERR_RU.get(r.get("err") or "", r.get("err") or "ошибка")
+        plat = {"yt": "YouTube", "ig": "Instagram"}.get(r.get("platform"), r.get("platform") or "")
+        det = html_escape((r.get("detail") or "")[:160])
+        lines.append(f"• {when} {html_escape(name + nick)} · {plat} {r.get('fmt') or ''} · <b>{what}</b>"
+                     f"{' · ' + r['source'] if r.get('source') not in (None, 'bot') else ''}\n  <code>{det}</code>")
+    if len(rows) > 15:
+        lines.append(f"…и ещё {len(rows) - 15}")
+    tg("sendMessage", chat_id=aid, text="\n".join(lines), parse_mode="HTML", disable_web_page_preview=True)
+    return len(rows)
+
+
+def webhook_check():
+    """Telegram's own view: updates piling up or delivery errors mean users write and the bot doesn't answer."""
+    w = (tg("getWebhookInfo") or {}).get("result") or {}
+    pend, err_at = int(w.get("pending_update_count") or 0), int(w.get("last_error_date") or 0)
+    if pend >= 5 or (err_at and time.time() - err_at < 600):
+        alert_admin("webhook", f"🚨 Telegram не может достучаться до бота: в очереди {pend} сообщений"
+                    f"{', последняя ошибка: ' + html_escape(w.get('last_error_message', '')) if err_at else ''}.", every=30 * 60)
+    return {"pending": pend, "err_age": int(time.time() - err_at) if err_at else None}
+
+
+def health_due():
+    """YouTube/Instagram login checks every 2 h (they were daily): a dead login is caught before users hit it."""
+    last = float((kv_get("health_last") or {}).get("v") or 0)
+    if time.time() - last < 2 * 3600:
+        return "skip"
+    kv_set("health_last", str(time.time()))
+    kick_worker({"mode": "health"})
+    return "kicked"
+
+
+def watchdog_alive_check():
+    """Daily cron: if the 5-minute watchdog went silent (GitHub Actions stopped), nothing else would say so."""
+    last = float((kv_get("watch_last") or {}).get("v") or 0)
+    if last and time.time() - last > 30 * 60:
+        alert_admin("watch_dead", f"🚨 Сторож не запускался {int((time.time() - last) // 60)} мин — проверь GitHub "
+                    "Actions (keep-warm). Пока он молчит, о сбоях никто не узнает.", every=6 * 3600)
 
 
 def growth_stats():
