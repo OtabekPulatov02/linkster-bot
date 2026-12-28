@@ -1,4 +1,4 @@
-import json, os, sys
+import json, os, sys, time
 from http.server import BaseHTTPRequestHandler
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import core
@@ -385,7 +385,7 @@ def handle(u):
         return
     if not url:
         tg("sendMessage", chat_id=chat, text=T[lang][kind], reply_to_message_id=m["message_id"])
-        return
+        return relay_to_admin(m, text, lang, kind)
     # format first (MP4 / MP3): only what was asked for is downloaded. Several links: one question per link.
     links = core.all_urls(text)
     for u_, k_ in links:
@@ -395,6 +395,41 @@ def handle(u):
         q = T[lang]["choose"] + (f"\n{u_}" if len(links) > 1 else "")
         tg("sendMessage", chat_id=chat, text=q, reply_to_message_id=m["message_id"], reply_markup=kb,
            disable_web_page_preview=True)
+
+
+RELAY_PER_DAY = 10   # a spammer must not flood the admin chat
+
+
+def relay_to_admin(m, text, lang, kind):
+    """Anything a user writes that is not a link (questions, complaints, ideas, stickers, voice):
+    the user only gets the usual "send a link" reply; the admin gets a copy to spot real cases."""
+    u, admin = m.get("from") or {}, core.admin_id()
+    core.log("message", u.get("id"), lang=lang, source="bot", detail=(text or f"[{msg_type(m)}]")[:500], **core.who(u))
+    if not admin or u.get("id") == admin:
+        return
+    day = time.strftime("%Y%m%d")
+    k = f"relay:{u.get('id')}:{day}"
+    n = int((core.kv_get(k) or {}).get("v") or 0)
+    if n >= RELAY_PER_DAY:
+        return
+    core.kv_set(k, str(n + 1))
+    name = " ".join(x for x in (u.get("first_name"), u.get("last_name")) if x) or "без имени"
+    nick = f" @{u['username']}" if u.get("username") else ""
+    note = "" if n + 1 < RELAY_PER_DAY else f"\n(лимит {RELAY_PER_DAY} в день, дальше сегодня не пересылаю)"
+    head = f"✉️ {name}{nick} (id {u.get('id')}, {lang}) написал(а) не ссылку{' — ' + kind if kind == 'bad_host' else ''}:{note}"
+    if text and not any(m.get(t) for t in MEDIA_TYPES):
+        tg("sendMessage", chat_id=admin, text=f"{head}\n\n{text[:3500]}", disable_web_page_preview=True)
+    else:
+        tg("sendMessage", chat_id=admin, text=head)
+        tg("copyMessage", chat_id=admin, from_chat_id=m["chat"]["id"], message_id=m["message_id"])
+
+
+MEDIA_TYPES = ("photo", "video", "voice", "audio", "document", "sticker", "animation", "video_note", "contact",
+               "location", "poll")
+
+
+def msg_type(m):
+    return next((t for t in MEDIA_TYPES if m.get(t)), "message")
 
 
 class handler(BaseHTTPRequestHandler):
