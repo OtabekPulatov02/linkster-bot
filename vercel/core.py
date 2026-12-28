@@ -1122,6 +1122,9 @@ def download_video(url, outdir, client, height):
     return max(files, key=lambda f: f.stat().st_size)
 
 
+RESTART = {"now": False}
+
+
 def tmp_report():
     """What is filling /tmp: the biggest entries, for the error log."""
     sizes = []
@@ -1143,6 +1146,7 @@ def disk_guard(need_bytes, wait=90):
         tmp_janitor(max_age=180)     # short of room: drop job folders nobody has touched for 3 minutes
     while shutil.disk_usage(TMP).free < need_bytes + 40 * 1024 * 1024:
         if time.time() - t > wait:
+            RESTART["now"] = True     # this instance's disk is stuck full: let the worker end the process
             raise JobError("busy", detail=f"disk: need {need_bytes // 2**20} MB, "
                                           f"free {shutil.disk_usage(TMP).free // 2**20} MB | {tmp_report()}")
         time.sleep(5)

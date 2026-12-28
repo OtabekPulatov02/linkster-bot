@@ -43,3 +43,11 @@ class handler(BaseHTTPRequestHandler):
         if jid:
             core.job_rpc("set", jid, status="done")   # handled: the user got the media or an explained error
         self.send_response(200); self.end_headers(); self.wfile.write(b"done")
+
+    def finish(self):
+        super().finish()
+        if core.RESTART.get("now"):
+            # /tmp of this warm instance stayed full (files held by a job killed mid-way): exit, so the next
+            # request gets a fresh instance with an empty disk
+            print("worker: disk stuck full, restarting instance", flush=True)
+            os._exit(0)
