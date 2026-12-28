@@ -106,6 +106,8 @@ def resolve_share(url):
 
 def classify_error(err: str) -> str:
     e = err.lower()
+    if "no space left" in e or "errno 28" in e:
+        return "busy"      # the server's disk is full of other people's big files right now: not the link's fault
     if "there is no video in this post" in e:
         return "no_video"
     if any(s in e for s in ("age-restricted", "age restricted", "confirm your age", "inappropriate for some users",
@@ -317,7 +319,13 @@ def to_mp3(src: Path, out: Path, kbps):
         err = r.stderr[-300:].decode(errors='ignore')
         if "does not contain any stream" in err or "matches no streams" in err:
             raise JobError("no_audio", detail="ffmpeg: no audio track")
+        if "No space left" in err:
+            raise JobError("busy", detail=f"ffmpeg: {err}")
         raise JobError("fail", detail=f"ffmpeg: {err}")
+    try:
+        src.unlink()          # free the disk for jobs running alongside
+    except OSError:
+        pass
     return out
 
 
@@ -1057,6 +1065,8 @@ def _ladder(fn, kind, t0, notify, ladder, keep=False):
             trace(f'[ladder] client={c} err={str(e)[:300]}')
             if "live" in str(e).lower() and "is live" in str(e).lower():
                 raise JobError("live", detail=errs[-1])
+            if last == "busy":   # disk full: other clients would fail the same way
+                raise JobError("busy", detail=" | ".join(errs))
             if last in ("no_video", "age", "geo"):   # no other client will change this
                 raise JobError(last, detail=" | ".join(errs))
             if last == "private" and i >= 1:  # confirmed by 2 clients
@@ -1107,9 +1117,21 @@ def download_video(url, outdir, client, height):
     return max(files, key=lambda f: f.stat().st_size)
 
 
+def disk_guard(need_bytes, wait=90):
+    """/tmp is 512 MB and shared by jobs running side by side in one instance: wait for room, else give up
+    with a 'busy' error (the user gets a Retry button) instead of failing half way with a full disk."""
+    t = time.time()
+    while shutil.disk_usage(TMP).free < need_bytes + 40 * 1024 * 1024:
+        if time.time() - t > wait:
+            raise JobError("busy", detail=f"disk: need {need_bytes // 2**20} MB, "
+                                          f"free {shutil.disk_usage(TMP).free // 2**20} MB")
+        time.sleep(5)
+
+
 def download_audio(url, outdir, client, kbps):
     import yt_dlp
-    o = ydl_opts(outdir, client, {"format": "bestaudio/best"})
+    # the smallest decent source: a 1-hour talk at ~128 kbps is ~60 MB, at 'best' it can be 3× that
+    o = ydl_opts(outdir, client, {"format": "bestaudio[abr<=130]/bestaudio[ext=m4a]/bestaudio/best"})
     with yt_dlp.YoutubeDL(o) as y:
         y.extract_info(url, download=True)
     src = max(outdir.iterdir(), key=lambda f: f.stat().st_size)
@@ -1429,6 +1451,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             kbps = 192 if dur <= 1800 else 128 if dur <= 3000 else 96
             if dur and kbps * 1000 / 8 * dur > MAX_BYTES:
                 kbps = 64
+            disk_guard(int(dur * (130 + kbps) * 1000 / 8) if dur else 60 * 2**20)
             path = ladder(lambda c: download_audio(url, work, c, kbps))
             if path.stat().st_size > MAX_BYTES:
                 path = to_mp3(path, work / "audio_small.mp3", 48)
@@ -1436,6 +1459,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
                     raise JobError("too_big")
         else:
             h = pick_height(info)
+            disk_guard(2 * MAX_BYTES)   # video + sound before merging
             while True:
                 path = ladder(lambda c: download_video(url, work, c, h))
                 if path.stat().st_size <= MAX_BYTES:
@@ -1957,7 +1981,7 @@ def weekly_report():
 # A download that failed for a temporary reason (bot wall, block, timeout) is queued; 2+ hours later the
 # person gets one message with a button that runs it again. At most one reminder per person per day,
 # none if they already got the video, none for permanent errors (private post, too long, ...).
-RETRYABLE = {"login", "blocked", "fail", "timeout", "tg_timeout"}
+RETRYABLE = {"login", "blocked", "fail", "timeout", "tg_timeout", "busy"}
 RETRY_AFTER, RETRY_STALE = 2 * 3600, 24 * 3600
 
 

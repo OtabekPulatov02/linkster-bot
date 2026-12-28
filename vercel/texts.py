@@ -387,3 +387,7 @@ T["en"].update({
     "lost": "⚠️ Couldn't finish — the server was busy. Tap to try again.",
     "many": "📥 Found {n} links — downloading them one by one.",
 })
+
+T["ru"]["busy"] = "⏳ Сервер сейчас занят тяжёлыми файлами. Нажми «Повторить» через минуту."
+T["uz"]["busy"] = "⏳ Server hozir og'ir fayllar bilan band. Bir daqiqadan so'ng «Qayta urinish» ni bosing."
+T["en"]["busy"] = "⏳ The server is busy with heavy files. Tap Retry in a minute."
