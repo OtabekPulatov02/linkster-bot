@@ -239,7 +239,7 @@ def handle(u):
             return core.support_invoice(cq["from"]["id"], lang, int(data[4:]))
         if data.startswith("rate:") and data[5:].isdigit():
             k, uid = int(data[5:]), cq["from"]["id"]
-            core.log("rating", uid, lang=lang, detail=str(k))
+            core.log("rating", uid, lang=lang, detail=str(k), **core.who(cq.get("from")))
             tg("answerCallbackQuery", callback_query_id=cq["id"], text="⭐" * k)
             if msg:
                 tg("editMessageText", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
@@ -248,7 +248,10 @@ def handle(u):
             if k <= 3:
                 core.kv_set(f"await_fb:{uid}", "1")
             if core.admin_id():
-                tg("sendMessage", chat_id=core.admin_id(), text=f"{'⭐' * k} оценка от id {uid}")
+                f = cq.get("from") or {}
+                name = " ".join(x for x in (f.get("first_name"), f.get("last_name")) if x) or "без имени"
+                nick = f" @{f['username']}" if f.get("username") else ""
+                tg("sendMessage", chat_id=core.admin_id(), text=f"{'⭐' * k} оценка от {name}{nick} (id {uid})")
             return
         if data == "promo:off":
             core.promo_opt(cq["from"]["id"], off=True)

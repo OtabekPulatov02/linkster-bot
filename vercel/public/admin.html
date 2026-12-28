@@ -121,6 +121,8 @@ tr.ud td{white-space:normal;color:#c9c9da;font-weight:500;background:rgba(255,25
 
     <div class="p" style="margin-top:12px"><h3>Новые сегодня <span><span id="t-newc"></span> <a class="btn" href="/admin/users" style="margin-left:10px;padding:7px 12px;text-decoration:none">Все пользователи →</a></span></h3><div id="new-today" class="ulist"></div></div>
 
+    <div class="p" style="margin-top:12px"><h3>Оценки <span id="t-rates"></span></h3><div id="rates" class="ulist"></div></div>
+
     <div class="p" style="margin-top:12px"><h3>Последние загрузки <span><span id="t-avg"></span> <a class="btn" href="/admin/history" style="margin-left:10px;padding:7px 12px;text-decoration:none">Все загрузки →</a></span></h3>
       <div class="scroll"><table><thead><tr><th>Время</th><th>Статус</th><th>Платформа</th><th>Формат</th><th>Источник</th><th>Время обр.</th><th>Размер</th><th>Пользователь</th></tr></thead><tbody id="rec"></tbody></table></div></div>
   </div>
@@ -161,7 +163,7 @@ function line(el,d){
   $(el).innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
 }
 
-let US=[];
+let US=[],RT=[];
 const dt=v=>v?new Date(v).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
 const uname=u=>[u.first_name,u.last_name].filter(Boolean).join(' ')||(u.username?'@'+u.username:'ID '+u.user_id);
 const src=s=>!s?'сам':s.startsWith('ref:')?'приглашение':s.startsWith('ad_')?'метка '+s.slice(3):s.startsWith('inline')?'инлайн':s;
@@ -169,10 +171,13 @@ const isToday=v=>v&&new Date(v).toDateString()===new Date().toDateString();
 function renderNew(){
   const L=US.filter(u=>isToday(u.first_seen));
   $('t-newc').textContent=N(L.length);
+  const R=RT;const avg=R.length?(R.reduce((a,r)=>a+(+r.stars||0),0)/R.length).toFixed(1):'';
+  $('t-rates').textContent=R.length?R.length+' · средняя '+avg+' ⭐':'';
+  $('rates').innerHTML=R.length?R.map(r=>`<div class="uc"><b>${esc(uname(r))}${r.username&&(r.first_name||r.last_name)?' <span style="opacity:.6;font-weight:400">@'+esc(r.username)+'</span>':''}</b><span>${'⭐'.repeat(+r.stars||0)} · ${new Date(r.ts).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ID ${r.user_id}</span>${r.feedback?`<span>💬 ${esc(r.feedback)}</span>`:''}</div>`).join(''):'<div class="empty">Оценок пока нет</div>';
   $('new-today').innerHTML=L.length?L.map(u=>`<div class="uc"><b>${who(u)}</b><span>пришёл в ${new Date(u.first_seen).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})} · ${esc(src(u.start_src))}</span><span>скачал: ${N(u.ok)}${u.fail?' · ошибок: '+N(u.fail):''} · ${LG[u.lang]||u.lang||''}</span></div>`).join(''):'<div class="empty">Сегодня новых пока нет</div>';
 }
 function render(s){
-  US=s.users||[];renderNew();
+  US=s.users||[];RT=s.ratings||[];renderNew();
   const t=s.totals,td=s.today,tot=t.ok+t.fail;
   $('k-users').textContent=N(t.users);$('k-new').textContent='+'+N(td.new_users)+' новых сегодня';
   $('k-dau').textContent=N(td.users);$('k-opens').textContent=N(t.opens)+' открытий Mini App';
