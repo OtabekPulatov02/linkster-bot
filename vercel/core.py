@@ -10,7 +10,7 @@ TOKEN = os.environ["BOT_TOKEN"]
 SECRET = hashlib.sha256(("linkster:" + TOKEN).encode()).hexdigest()[:40]  # webhook + worker auth
 API = f"https://api.telegram.org/bot{TOKEN}"
 MAX_BYTES = 49 * 1024 * 1024
-MAX_DURATION = 60 * 60
+MAX_DURATION = 30 * 60   # longer videos are refused before any download: saves the paid proxy traffic
 DEADLINE = 270  # seconds, Vercel limit is 300
 HERE = Path(__file__).parent
 TMP = Path(tempfile.gettempdir())
@@ -1252,7 +1252,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         row = []
         if err in RETRYABLE or err in ("ig_restricted_retry",):
             row.append({"text": tx["again_btn"], "callback_data": f"rt:{lid}:{fmt}"})
-        if fmt == "mp4" and err in ("too_big", "too_long", "tg_timeout"):
+        if fmt == "mp4" and err in ("too_big", "tg_timeout"):
             row.append({"text": tx["mp3_btn"], "callback_data": f"m3:{lid}"})
         return {"inline_keyboard": [row]} if row else None
 
@@ -1442,10 +1442,9 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         dur = int(info.get("duration") or 0)
         title = (info.get("title") or "video")[:100]
         note = None
-        if dur > MAX_DURATION and fmt == "mp4":
-            # too long for any video quality under 50 MB: send the sound instead of an error
-            tg("sendMessage", chat_id=chat_id, text=tx["fallback_mp3"])
-            fmt, note = "mp3", "fallback to mp3: too long"
+        if dur > MAX_DURATION:
+            # over 30 min, video or sound: refused before downloading anything (proxy traffic costs money)
+            raise JobError("too_long", detail=f"{dur // 60} min")
         status("download")
         if fmt == "mp3":
             kbps = 192 if dur <= 1800 else 128 if dur <= 3000 else 96

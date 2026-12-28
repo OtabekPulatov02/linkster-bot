@@ -391,3 +391,7 @@ T["en"].update({
 T["ru"]["busy"] = "⏳ Сервер сейчас занят тяжёлыми файлами. Нажми «Повторить» через минуту."
 T["uz"]["busy"] = "⏳ Server hozir og'ir fayllar bilan band. Bir daqiqadan so'ng «Qayta urinish» ni bosing."
 T["en"]["busy"] = "⏳ The server is busy with heavy files. Tap Retry in a minute."
+
+T["ru"]["too_long"] = "⛔ Видео длиннее {m} мин — такие бот не скачивает (ни видео, ни MP3)."
+T["uz"]["too_long"] = "⛔ Video {m} daqiqadan uzun — bunday videolarni bot yuklamaydi (video ham, MP3 ham)."
+T["en"]["too_long"] = "⛔ Longer than {m} min — the bot doesn't download these (neither video nor MP3)."
