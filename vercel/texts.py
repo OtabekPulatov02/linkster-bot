@@ -421,3 +421,60 @@ T["en"].update({
     "biz_mine_on": "🔒 Done: in private chats the bot answers only <b>your</b> links and ignores the other person's.\n\nUndo: /biz_all",
     "biz_all_on": "✅ Done: the bot answers Instagram and YouTube links from you and the other person.\n\nOnly yours: /biz_mine",
 })
+
+# Feature menu: every feature reachable by buttons (/menu, after /start, /help)
+_MENU = {
+    "ru": {
+        "menu": "📋 <b>Что умеет Linkster</b>\n\nВыбери — покажу, как пользоваться:",
+        "m_group": "👥 Добавить в группу", "m_inline": "🔎 В любом чате", "m_mp3": "🎵 Музыка из видео (MP3)",
+        "m_biz": "💼 Автозагрузка в личке", "m_app": "📱 Приложение", "m_lang": "🌐 Язык", "m_sup": "⭐ Поддержать",
+        "m_back": "◀️ Все возможности", "m_try": "✍️ Попробовать",
+        "h_group": ("👥 <b>Бот в группе</b>\n\nНажми кнопку ниже → выбери группу из списка → «Добавить». "
+                    "Дальше любой участник присылает ссылку на Instagram или YouTube, а бот сам отвечает видео. Отмечать бота не нужно.\n\n"
+                    "Если бот был в группе раньше и молчит — удали и добавь его заново."),
+        "h_inline": ("🔎 <b>В любом чате, без пересылок</b>\n\nВ поле сообщения напиши <code>@linkster_bot</code>, поставь пробел "
+                     "и вставь ссылку — появится видео, нажми на него, и оно уйдёт в этот чат.\n\nКнопка ниже откроет выбор чата."),
+        "h_mp3": ("🎵 <b>Музыка из видео</b>\n\nПришли ссылку и нажми <b>🎵 MP3</b> — придёт аудиофайл. "
+                  "Работает для YouTube, Reels и постов Instagram (кроме страниц звука). Видео длиннее 30 мин бот не скачивает."),
+        "h_app": "📱 <b>Мини-приложение</b>\n\nВставь ссылку, выбери MP4 или MP3 — файл придёт сюда в чат.",
+        "app_btn": "📱 Открыть приложение",
+        "fp_groups": ("👥 <b>Новое: Linkster в твоих группах</b>\n\nДобавь бота в группу — и на любую ссылку из Instagram или YouTube "
+                      "он сам ответит видео. Отмечать не нужно.\n\nНажми кнопку → выбери группу → готово."),
+    },
+    "uz": {
+        "menu": "📋 <b>Linkster nimalar qila oladi</b>\n\nTanlang — qanday ishlatishni ko'rsataman:",
+        "m_group": "👥 Guruhga qo'shish", "m_inline": "🔎 Istalgan chatda", "m_mp3": "🎵 Videodan musiqa (MP3)",
+        "m_biz": "💼 Shaxsiy chatda avto-yuklash", "m_app": "📱 Ilova", "m_lang": "🌐 Til", "m_sup": "⭐ Qo'llab-quvvatlash",
+        "m_back": "◀️ Barcha imkoniyatlar", "m_try": "✍️ Sinab ko'rish",
+        "h_group": ("👥 <b>Guruhda bot</b>\n\nPastdagi tugmani bosing → ro'yxatdan guruhni tanlang → «Qo'shish». "
+                    "Shundan so'ng har qanday a'zo Instagram yoki YouTube havolasini yuborsa, bot o'zi video bilan javob beradi. Botni belgilash shart emas.\n\n"
+                    "Agar bot avval guruhda bo'lib, javob bermasa — uni chiqarib, qayta qo'shing."),
+        "h_inline": ("🔎 <b>Istalgan chatda</b>\n\nXabar maydoniga <code>@linkster_bot</code> yozing, bo'sh joy qo'ying va havolani qo'ying — "
+                     "video chiqadi, bosing va u shu chatga ketadi.\n\nPastdagi tugma chat tanlashni ochadi."),
+        "h_mp3": ("🎵 <b>Videodan musiqa</b>\n\nHavolani yuboring va <b>🎵 MP3</b> ni bosing — audio fayl keladi. "
+                  "YouTube, Reels va Instagram postlari uchun ishlaydi. 30 daqiqadan uzun videolar yuklanmaydi."),
+        "h_app": "📱 <b>Mini-ilova</b>\n\nHavolani qo'ying, MP4 yoki MP3 ni tanlang — fayl shu chatga keladi.",
+        "app_btn": "📱 Ilovani ochish",
+        "fp_groups": ("👥 <b>Yangi: Linkster guruhlaringizda</b>\n\nBotni guruhga qo'shing — Instagram yoki YouTube havolasiga "
+                      "u o'zi video bilan javob beradi. Belgilash shart emas.\n\nTugmani bosing → guruhni tanlang → tayyor."),
+    },
+    "en": {
+        "menu": "📋 <b>What Linkster can do</b>\n\nPick one — I'll show you how:",
+        "m_group": "👥 Add to a group", "m_inline": "🔎 In any chat", "m_mp3": "🎵 Music from a video (MP3)",
+        "m_biz": "💼 Auto-download in DMs", "m_app": "📱 App", "m_lang": "🌐 Language", "m_sup": "⭐ Support",
+        "m_back": "◀️ All features", "m_try": "✍️ Try it",
+        "h_group": ("👥 <b>The bot in a group</b>\n\nTap the button below → pick a group from the list → “Add”. "
+                    "Then anyone who sends an Instagram or YouTube link gets the video back from the bot. No need to mention it.\n\n"
+                    "If the bot was in the group before and stays silent, remove it and add it again."),
+        "h_inline": ("🔎 <b>In any chat</b>\n\nType <code>@linkster_bot</code>, a space and the link in the message field — "
+                     "a video shows up; tap it and it goes to that chat.\n\nThe button below opens the chat picker."),
+        "h_mp3": ("🎵 <b>Music from a video</b>\n\nSend a link and tap <b>🎵 MP3</b> — you get an audio file. "
+                  "Works for YouTube, Reels and Instagram posts. Videos over 30 min aren't downloaded."),
+        "h_app": "📱 <b>Mini app</b>\n\nPaste a link, choose MP4 or MP3 — the file comes to this chat.",
+        "app_btn": "📱 Open the app",
+        "fp_groups": ("👥 <b>New: Linkster in your groups</b>\n\nAdd the bot to a group and it answers any Instagram or YouTube "
+                      "link with the video. No need to mention it.\n\nTap the button → pick a group → done."),
+    },
+}
+for _l, _d in _MENU.items():
+    T[_l].update(_d)

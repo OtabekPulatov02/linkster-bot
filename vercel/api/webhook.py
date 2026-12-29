@@ -236,6 +236,15 @@ def handle(u):
         msg = cq.get("message") or {}
         lang = core.user_lang(cq["from"])
         data = cq.get("data", "")
+        if data.startswith("m:") and msg:
+            # feature menu: pages replace each other in the same message, so the chat doesn't fill up
+            tg("answerCallbackQuery", callback_query_id=cq["id"])
+            t_, kb_ = core.menu_page(data[2:], lang)
+            r_ = tg("editMessageText", chat_id=msg["chat"]["id"], message_id=msg["message_id"], text=t_,
+                    parse_mode="HTML", reply_markup=kb_, disable_web_page_preview=True)
+            if not r_.get("ok") and "not modified" not in str(r_.get("description")):
+                tg("sendMessage", chat_id=msg["chat"]["id"], text=t_, parse_mode="HTML", reply_markup=kb_)
+            return
         if data.startswith("lang:") and data[5:] in T:
             core.set_user_lang(cq["from"]["id"], data[5:])
             tg("answerCallbackQuery", callback_query_id=cq["id"])
@@ -403,11 +412,18 @@ def handle(u):
             tg("sendMessage", chat_id=chat, text=f"🗓 <b>{it['date']}</b> · {it['topic']}\n\n{it['ru']}", parse_mode="HTML",
                disable_web_page_preview=True, reply_markup=core.promo_kb("ru", chat))
         return
-    if text.startswith(("/start", "/help")):
+    if text.startswith(("/menu", "/help")):
+        t_, kb_ = core.menu_page("home", lang)
+        return tg("sendMessage", chat_id=chat, text=t_, parse_mode="HTML", reply_markup=kb_)
+    if text.startswith("/group"):
+        t_, kb_ = core.menu_page("group", lang)
+        return tg("sendMessage", chat_id=chat, text=t_, parse_mode="HTML", reply_markup=kb_)
+    if text.startswith("/start"):
         arg = text.split(maxsplit=1)[1] if " " in text else ""
         ref = core.ref_from(arg)
         ref = ref if ref and ref != m["from"]["id"] else None
-        tg("sendMessage", chat_id=chat, text=T[lang]["start"], parse_mode="HTML")   # answer first, log after
+        tg("sendMessage", chat_id=chat, text=T[lang]["start"], parse_mode="HTML",
+           reply_markup={"inline_keyboard": [[{"text": T[lang]["m_back"].replace("◀️ ", "📋 "), "callback_data": "m:home"}]]})
         core.log("start", m["from"]["id"], lang=lang, source="bot", detail=(f"ref:{ref}" if ref else (arg[:40] or None)),
                  **core.who(m["from"]))
         return

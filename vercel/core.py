@@ -1789,19 +1789,19 @@ PROFILE = {
          "• Reels, посты, карусели, истории, Shorts и видео YouTube\n• MP4 или MP3 одним нажатием\n"
          "• Работает в группах и в любом чате: @linkster_bot <ссылка>\n"
          "• Telegram Premium: отвечает видео в твоих личных чатах (/business)\n\nПросто пришли ссылку 👇",
-         [("start", "Как пользоваться"), ("business", "Автозагрузка в личных чатах (Premium)"), ("support", "Поддержать бота звёздами ⭐"), ("lang", "Язык / Til / Language 🌐"), ("advertise", "Реклама в боте")]),
+         [("start", "Как пользоваться"), ("menu", "Все возможности 📋"), ("group", "Добавить бота в группу 👥"), ("business", "Автозагрузка в личных чатах (Premium)"), ("support", "Поддержать бота звёздами ⭐"), ("lang", "Язык / Til / Language 🌐"), ("advertise", "Реклама в боте")]),
     "uz": ("Instagram va YouTube videolarini Telegramga yuklash: Reels, post, rasm, hikoya, Shorts. MP4 va MP3.",
            "📥 Linkster — Instagram va YouTube video va musiqalarini to'g'ridan-to'g'ri Telegramga yuklang.\n\n"
            "• Reels, postlar, karusellar, hikoyalar, Shorts va YouTube videolari\n• Bir bosishda MP4 yoki MP3\n"
            "• Guruhlarda va istalgan chatda ishlaydi: @linkster_bot <havola>\n"
            "• Telegram Premium: shaxsiy chatlarda video bilan javob beradi (/business)\n\nShunchaki havola yuboring 👇",
-           [("start", "Qanday foydalanish"), ("business", "Shaxsiy chatlarda avto-yuklash (Premium)"), ("support", "Botni qo'llab-quvvatlash ⭐"), ("lang", "Til / Язык / Language 🌐"), ("advertise", "Botda reklama")]),
+           [("start", "Qanday foydalanish"), ("menu", "Barcha imkoniyatlar 📋"), ("group", "Botni guruhga qo'shish 👥"), ("business", "Shaxsiy chatlarda avto-yuklash (Premium)"), ("support", "Botni qo'llab-quvvatlash ⭐"), ("lang", "Til / Язык / Language 🌐"), ("advertise", "Botda reklama")]),
     "en": ("Download Instagram and YouTube videos in Telegram: Reels, posts, photos, stories, Shorts. MP4 & MP3.",
            "📥 Linkster — download videos and music from Instagram and YouTube right in Telegram.\n\n"
            "• Reels, posts, carousels, stories, Shorts and YouTube videos\n• MP4 or MP3 in one tap\n"
            "• Works in groups and in any chat: @linkster_bot <link>\n"
            "• Telegram Premium: replies with the video in your private chats (/business)\n\nJust send a link 👇",
-           [("start", "How to use"), ("business", "Auto-download in private chats (Premium)"), ("support", "Support the bot with Stars ⭐"), ("lang", "Language / Язык / Til 🌐"), ("advertise", "Advertise in the bot")]),
+           [("start", "How to use"), ("menu", "All features 📋"), ("group", "Add the bot to a group 👥"), ("business", "Auto-download in private chats (Premium)"), ("support", "Support the bot with Stars ⭐"), ("lang", "Language / Язык / Til 🌐"), ("advertise", "Advertise in the bot")]),
 }
 
 
@@ -2034,6 +2034,91 @@ def ad_for(uid):
     return {**ad, "link": f"{base}/api/r?a={quote(ad['id'])}&u={uid}"}
 
 
+APP_URL = "https://linkster-bot.vercel.app/"
+GROUP_URL = f"https://t.me/{BOT_USERNAME}?startgroup=1"   # Telegram opens its own list of the user's groups
+
+
+def menu_kb(lang):
+    tx = T.get(lang, T["ru"])
+    return {"inline_keyboard": [
+        [{"text": tx["m_group"], "url": GROUP_URL}],
+        [{"text": tx["m_inline"], "callback_data": "m:inline"}, {"text": tx["m_mp3"], "callback_data": "m:mp3"}],
+        [{"text": tx["m_biz"], "callback_data": "m:biz"}, {"text": tx["m_app"], "web_app": {"url": APP_URL}}],
+        [{"text": tx["m_lang"], "callback_data": "m:lang"}, {"text": tx["m_sup"], "callback_data": "sup"}]]}
+
+
+def menu_page(key, lang):
+    """(text, keyboard) for one feature page; every page has an action button and a way back."""
+    tx = T.get(lang, T["ru"])
+    back = [{"text": tx["m_back"], "callback_data": "m:home"}]
+    if key == "group":
+        return tx["h_group"], {"inline_keyboard": [[{"text": tx["m_group"], "url": GROUP_URL}], back]}
+    if key == "inline":
+        return tx["h_inline"], {"inline_keyboard": [[{"text": tx["m_try"], "switch_inline_query": ""}], back]}
+    if key == "mp3":
+        return tx["h_mp3"], {"inline_keyboard": [back]}
+    if key == "biz":
+        return tx["biz_help"], {"inline_keyboard": [back]}
+    if key == "app":
+        return tx["h_app"], {"inline_keyboard": [[{"text": tx["app_btn"], "web_app": {"url": APP_URL}}], back]}
+    if key == "lang":
+        return tx["lang_ask"], {"inline_keyboard": [[{"text": "🇷🇺 Русский", "callback_data": "lang:ru"},
+                                                     {"text": "🇺🇿 O'zbek", "callback_data": "lang:uz"},
+                                                     {"text": "🇬🇧 English", "callback_data": "lang:en"}], back]}
+    return tx["menu"], menu_kb(lang)
+
+
+def feature_push(name="groups"):
+    """One-off announcement of a feature to every reachable user, in their language, with the action button
+    and the full feature menu one tap away. Runs once per name."""
+    if (kv_get(f"fpush_sent:{name}") or {}).get("v"):
+        return "already sent"
+    kv_set(f"fpush_sent:{name}", str(time.time()))
+    blocked = _kv_set_of("promo_blocked")
+    sent = failed = 0
+    for t in _rpc("linkster_promo_targets") or []:
+        uid, lang = int(t["id"]), (t.get("lang") if t.get("lang") in ("uz", "en") else "ru")
+        if uid in blocked:
+            continue
+        tx = T[lang]
+        kb = {"inline_keyboard": [[{"text": tx["m_group"], "url": GROUP_URL}],
+                                  [{"text": tx["m_back"], "callback_data": "m:home"}]]}
+        r = tg("sendMessage", chat_id=uid, text=tx["fp_" + name], parse_mode="HTML", reply_markup=kb)
+        if r.get("ok"):
+            sent += 1
+        else:
+            failed += 1
+            if r.get("error_code") == 403 or "chat not found" in str(r.get("description")):
+                blocked.add(uid)
+        time.sleep(0.05)
+    kv_set("promo_blocked", json.dumps(sorted(blocked)))
+    log("feature_push", admin_id(), detail=f"{name}: sent {sent}, failed {failed}")
+    if admin_id():
+        tg("sendMessage", chat_id=admin_id(), text=f"📣 Рассылка «{name}»: доставлено {sent}, не дошло {failed}.")
+    return {"sent": sent, "failed": failed}
+
+
+PROFILE_VER = "2026-12-29-menu"
+
+
+def profile_sync():
+    """New commands or descriptions reach Telegram within 5 minutes of a deploy, not at the next daily cron."""
+    if (kv_get("profile_ver") or {}).get("v") == PROFILE_VER:
+        return "ok"
+    kv_set("profile_ver", PROFILE_VER)
+    return ensure_profile()
+
+
+def feature_push_queue():
+    """kv fpush = name: the watchdog hands it to the worker (a long loop must not run in the 25 s watchdog)."""
+    name = ((kv_get("fpush") or {}).get("v") or "").strip()
+    if not name:
+        return 0
+    kv_set("fpush", "")
+    kick_worker({"mode": "feature_push", "name": name})
+    return name
+
+
 def rate_ask(uid, lang="ru"):
     tx = T.get(lang, T["ru"])
     return tg("sendMessage", chat_id=uid, text=tx["rate_q"], reply_markup={"inline_keyboard": [[
@@ -2107,7 +2192,7 @@ def run_watchdog():
     if int(st.get("lost1h") or 0) >= 3:
         alert_admin("lost_spike", f"🚨 За час потеряно задач: {st.get('lost1h')} — воркер падает или упирается в лимит времени.",
                     every=2 * 3600)
-    for check in (problems_digest, webhook_check, health_due, rate_ask_queue):
+    for check in (problems_digest, webhook_check, health_due, rate_ask_queue, feature_push_queue, profile_sync):
         try:
             out[check.__name__] = check()
         except Exception as e:

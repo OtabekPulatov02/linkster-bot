@@ -21,6 +21,9 @@ class handler(BaseHTTPRequestHandler):
                 if core.admin_id():
                     core.tg("sendMessage", chat_id=core.admin_id(), text=f"🧹 Кнопки под старыми постами канала убраны: {res}")
                 return
+            if p.get("mode") == "feature_push":
+                print("[feature_push]", core.feature_push(p.get("name") or "groups"))
+                return
             if p.get("mode") == "health":
                 core.run_health(notify_ok=bool(p.get("notify_ok")))
             elif p.get("mode") == "inline_yt":
