@@ -377,9 +377,25 @@ def fetch_story(url, cookie_path=None, proxy=None):
     return {"items": items, "caption": "", "owner": owner, "story": True}
 
 
+MEDIA_HOSTS = ("cdninstagram.com", "fbcdn.net", "instagram.com")
+
+
+def media_host_ok(u):
+    """Only Instagram's own CDN: a parsed answer can never make the bot fetch or forward anything else."""
+    from urllib.parse import urlparse
+    try:
+        p = urlparse(u)
+        h = (p.hostname or "").lower()
+        return p.scheme == "https" and any(h == d or h.endswith("." + d) for d in MEDIA_HOSTS)
+    except Exception:
+        return False
+
+
 def download(item, path, max_bytes, proxy=None):
     """Stream one media file to path; returns size. Raises IGError('too_big').
     The CDN is tried directly (free); the residential proxy only if the CDN refuses the server."""
+    if not media_host_ok(item.get("url", "")):
+        raise IGError("fail", f"refused media host: {str(item.get('url'))[:80]}")
     last = None
     for px in ([None, proxy] if proxy else [None]):
         try:

@@ -20,16 +20,18 @@
     },
     "api/stats.py": {
       "maxDuration": 20,
-      "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}"
+      "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}",
+      "includeFiles": "guard.py"
     },
     "api/probe.py": {
       "maxDuration": 120,
       "memory": 1024,
-      "includeFiles": "{bin/**,core.py,ig.py,texts.py}"
+      "includeFiles": "{bin/**,core.py,ig.py,texts.py,guard.py}"
     },
     "api/history.py": {
       "maxDuration": 20,
-      "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}"
+      "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}",
+      "includeFiles": "guard.py"
     },
     "api/keepalive.py": {
       "maxDuration": 20,
@@ -38,12 +40,7 @@
     },
     "api/broadcast.py": {
       "maxDuration": 60,
-      "includeFiles": "{core.py,texts.py}",
-      "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}"
-    },
-    "api/rail.py": {
-      "maxDuration": 60,
-      "includeFiles": "{core.py,texts.py}",
+      "includeFiles": "{core.py,texts.py,guard.py}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}"
     },
     "api/r.py": {
@@ -94,6 +91,58 @@
     {
       "path": "/api/keepalive?channel=1",
       "schedule": "0 15 * * *"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/admin(.*)",
+      "headers": [
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/(admin|users|ratings|history).html",
+      "headers": [
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
     }
   ]
 }

@@ -400,3 +400,24 @@ T["en"]["busy"] = "⏳ The server is busy with heavy files. Tap Retry in a minut
 T["ru"]["too_long"] = "⛔ Видео длиннее {m} мин — такие бот не скачивает (ни видео, ни MP3)."
 T["uz"]["too_long"] = "⛔ Video {m} daqiqadan uzun — bunday videolarni bot yuklamaydi (video ham, MP3 ham)."
 T["en"]["too_long"] = "⛔ Longer than {m} min — the bot doesn't download these (neither video nor MP3)."
+
+# Telegram Business safety
+T["ru"].update({
+    "biz_rights": ("🛡 <b>Проверь права бота в Telegram для бизнеса.</b>\n\nБоту нужно только «Отвечать на сообщения». "
+                   "Сейчас у него есть лишние права: {rights}.\n\nОтключи их: Настройки → Telegram для бизнеса → Чат-боты → @linkster_bot. "
+                   "Бот ими не пользуется, но чем меньше прав, тем безопаснее."),
+    "biz_mine_on": "🔒 Готово: в личных чатах бот отвечает только на <b>твои</b> ссылки. Ссылки собеседников он игнорирует.\n\nВернуть как было: /biz_all",
+    "biz_all_on": "✅ Готово: бот отвечает на ссылки Instagram и YouTube от тебя и от собеседника.\n\nТолько на свои: /biz_mine",
+})
+T["uz"].update({
+    "biz_rights": ("🛡 <b>Telegram Business'da bot huquqlarini tekshiring.</b>\n\nBotga faqat «Xabarlarga javob berish» kerak. "
+                   "Hozir ortiqcha huquqlar bor: {rights}.\n\nO'chiring: Sozlamalar → Telegram Business → Chat-botlar → @linkster_bot."),
+    "biz_mine_on": "🔒 Tayyor: shaxsiy chatlarda bot faqat <b>sizning</b> havolalaringizga javob beradi.\n\nQaytarish: /biz_all",
+    "biz_all_on": "✅ Tayyor: bot sizning va suhbatdoshingizning havolalariga javob beradi.\n\nFaqat o'zingiznikiga: /biz_mine",
+})
+T["en"].update({
+    "biz_rights": ("🛡 <b>Check the bot's rights in Telegram Business.</b>\n\nThe bot only needs “Reply to messages”. "
+                   "It currently has extra rights: {rights}.\n\nTurn them off: Settings → Telegram Business → Chatbots → @linkster_bot."),
+    "biz_mine_on": "🔒 Done: in private chats the bot answers only <b>your</b> links and ignores the other person's.\n\nUndo: /biz_all",
+    "biz_all_on": "✅ Done: the bot answers Instagram and YouTube links from you and the other person.\n\nOnly yours: /biz_mine",
+})

@@ -1,6 +1,6 @@
 """Daily cron: touches the Supabase database so the free plan does not pause it after 7 quiet days
 (a paused database took the admin panel down with 502). Vercel calls it with the CRON_SECRET header."""
-import json, os, sys
+import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from http.server import BaseHTTPRequestHandler
 import requests
@@ -13,7 +13,11 @@ class handler(BaseHTTPRequestHandler):
             import core
             code = 200
             try:
-                out = core.run_watchdog()
+                last = float((core.kv_get("watch_last") or {}).get("v") or 0)
+                if time.time() - last < 90:      # public URL: repeated calls can't flood the owner or Telegram
+                    out = {"skip": "too soon"}
+                else:
+                    out = core.run_watchdog()
             except Exception as e:
                 out, code = {"error": repr(e)[:200]}, 500   # a failing run fails the GitHub job -> GitHub emails the owner
             b = json.dumps(out).encode()

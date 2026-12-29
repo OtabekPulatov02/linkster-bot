@@ -1,4 +1,4 @@
-"""Admin-only diagnostics: GET /api/probe?key=ADMIN_KEY&u=<url>
+"""Admin-only diagnostics: GET /api/probe?u=<url>  (header X-Admin-Key)
 Shows what the bot can extract for a link (Instagram media list, YouTube client results)
 without sending anything to Telegram."""
 import json, os, sys, tempfile
@@ -23,8 +23,13 @@ def is_admin(key):
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        import guard
         q = parse_qs(urlparse(self.path).query)
-        if not is_admin(q.get("key", [""])[0]):
+        if guard.locked(self.headers):
+            self.send_response(429); self.end_headers(); return
+        ok = is_admin(guard.key_of(self.headers))      # header only: keys in URLs end up in logs
+        guard.result(self.headers, ok)
+        if not ok:
             self.send_response(403); self.end_headers(); return
         if q.get("nocookies", ["0"])[0] == "1":
             core.cookies_file = lambda: None          # diagnose: is a dead login making things worse?

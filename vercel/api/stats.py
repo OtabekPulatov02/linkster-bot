@@ -48,6 +48,9 @@ def fill_names(data):
 
 class handler(BaseHTTPRequestHandler):
     def _send(self, code, b):
+        if code in (200, 403) and getattr(self, "_auth_logged", None) is None and hasattr(self, "_guard"):
+            self._auth_logged = True
+            self._guard.result(self.headers, code == 200)
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(b)))
@@ -56,8 +59,12 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_GET(self):
+        import guard
+        self._guard = guard
         q = parse_qs(urlparse(self.path).query)
-        key = self.headers.get("X-Admin-Key") or (q.get("key") or [""])[0]
+        key = guard.key_of(self.headers)
+        if guard.locked(self.headers):
+            return self._send(429, b'{"error":"locked"}')
         days = int((q.get("days") or ["14"])[0] or 14)
         if (q.get("only") or [""])[0] == "ratings":
             try:

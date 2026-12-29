@@ -9,6 +9,9 @@ import requests
 
 class handler(BaseHTTPRequestHandler):
     def _send(self, code, b):
+        if code in (200, 403) and hasattr(self, "_guard") and not getattr(self, "_auth_logged", False):
+            self._auth_logged = True
+            self._guard.result(self.headers, code == 200)
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
@@ -18,7 +21,11 @@ class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         q = parse_qs(urlparse(self.path).query)
         g = lambda k: (q.get(k) or [""])[0].strip() or None
-        key = self.headers.get("X-Admin-Key") or g("key") or ""
+        import guard
+        if guard.locked(self.headers):
+            return self._send(429, b'{"error":"locked"}')
+        key = guard.key_of(self.headers)
+        self._guard = guard
         try:
             limit = int(g("limit") or 50)
         except ValueError:

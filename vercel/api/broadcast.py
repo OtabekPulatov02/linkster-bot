@@ -15,7 +15,10 @@ class handler(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(b)
 
     def do_POST(self):
-        key = self.headers.get("X-Admin-Key") or ""
+        import guard
+        if guard.locked(self.headers):
+            return self._send(429, {"error": "locked"})
+        key = guard.key_of(self.headers)
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         except ValueError:
@@ -26,6 +29,7 @@ class handler(BaseHTTPRequestHandler):
         r = requests.post(f"{os.environ['SUPABASE_URL']}/rest/v1/rpc/linkster_user_ids", timeout=15,
                           headers={"apikey": os.environ["SUPABASE_KEY"], "Content-Type": "application/json"},
                           json={"p_key": key})
+        guard.result(self.headers, r.status_code == 200)
         if r.status_code != 200:
             return self._send(403, {"error": "denied"})
         ids = r.json() or []

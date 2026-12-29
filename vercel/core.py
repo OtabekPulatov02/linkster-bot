@@ -283,6 +283,10 @@ def send_by_url(chat_id, items, caption):
     """Let Telegram fetch the media itself (photos <= 5 MB, videos <= 20 MB by URL). Albums of up to 10.
     Returns True only when every message was accepted."""
     t = time.time()
+    import ig
+    if not all(ig.media_host_ok(it.get("url", "")) for it in items):
+        print("[by-url] refused: media outside Instagram's CDN", file=sys.stderr, flush=True)
+        return False
     try:
         for start in range(0, len(items), 10):
             chunk, cap = items[start:start + 10], caption if start == 0 else ""
@@ -413,11 +417,32 @@ _CRED_RE = re.compile(r"(?:[a-z0-9+.-]+://)?[^\s'\"()]*:[^\s'\"()]*@(?:gw\.)?[a-
                       re.I)
 
 
+_LINK_RE = re.compile(r"(?i)\b(?:https?://|www\.)\S+|\b(?:t(?:elegram)?\.me|tg://)\S*|"
+                      r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|ru|uz|io|me|ly|gg|link|site|xyz|top|app|info|"
+                      r"click|shop|online|store|club|live|pro|tk|ml|ga|cf|gq|co|cc|biz|kz|tj|kg|ua|by)\b(?:/\S*)?")
+_MENTION_RE = re.compile(r"(?<![\w@])@[A-Za-z0-9_]{4,32}")
+
+
+def safe_text(t, keep_mentions=False):
+    """Text from someone else's post (Instagram caption, YouTube title) must not turn the bot into a messenger
+    for links: every URL, domain and t.me link is cut out, and @usernames too, so nothing in a message
+    from @linkster_bot can send a reader to a phishing page or a scam account."""
+    if not t:
+        return ""
+    t = _LINK_RE.sub("", str(t))
+    if not keep_mentions:
+        t = _MENTION_RE.sub("", t)
+    return re.sub(r"[ \t]{2,}", " ", re.sub(r"\n{3,}", "\n\n", t)).strip()
+
+
 def redact(v):
-    """Never let proxy credentials reach logs, the database or Telegram."""
+    """Never let proxy credentials or the bot token reach logs, the database or Telegram."""
     if not isinstance(v, str) or not v:
         return v
     v = _CRED_RE.sub("<proxy>", v)
+    if TOKEN and TOKEN in v:
+        v = v.replace(TOKEN, "<token>")
+    v = re.sub(r"bot\d{6,12}:[A-Za-z0-9_-]{30,}", "bot<token>", v)
     raw = os.environ.get("PROXY_URL") or ""
     if "@" in raw:
         cred = raw.split("://", 1)[-1].rsplit("@", 1)[0]
@@ -1476,7 +1501,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
                 ig_errs.append(e.detail)
                 return False
         items = res["items"]
-        head = f"📖 @{res['owner']}" if res.get("story") and res.get("owner") else (res.get("caption") or "").strip()[:300]
+        head = (f"📖 @{res['owner']}" if res.get("story") and re.fullmatch(r"[A-Za-z0-9._]{1,30}", res.get("owner") or "")
+                else safe_text(res.get("caption"))[:300])
         cap = f"{head}\n\n{tx['credit']}".strip()
         vids = [i for i in items if i["type"] == "video"]
         if fmt == "mp3" and vids:
@@ -1535,7 +1561,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
     try:
         hit = cache_get(url, fmt)
         if hit:
-            hcap = f"{hit.get('head', '')[:300]}\n\n{tx['credit']}".strip()
+            h0 = hit.get("head", "")
+            hcap = f"{(h0 if h0.startswith('📖 @') else safe_text(h0))[:300]}\n\n{tx['credit']}".strip()
             if send_cached(chat_id, hit, hcap):
                 done(hcap)
                 ok_log(None, detail="cache")
@@ -1593,7 +1620,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
                         f.unlink()
                 h = lower[0]
         status("upload")
-        cap = f"{title[:200]}\n\n{tx['credit']}"
+        cap = f"{safe_text(title)[:200]}\n\n{tx['credit']}"
         left = max(30, DEADLINE + 25 - (time.time() - t0))   # never outlive the function
         if fmt == "mp3":
             r = deliver("sendAudio", "audio", path, left, chat_id=chat_id, title=title, caption=cap,
@@ -1618,6 +1645,10 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
 
 
 # ---------- Telegram Business: auto-reply with Instagram videos ----------
+def biz_only_mine(owner_id) -> bool:
+    return bool(owner_id) and (kv_get(f"biz_mine:{owner_id}") or {}).get("v") == "1"
+
+
 def biz_can_reply(conn: dict) -> bool:
     r = conn.get("rights")
     return bool(r.get("can_reply")) if isinstance(r, dict) else bool(conn.get("can_reply"))

@@ -1,4 +1,6 @@
-yt-dlp[default]
-requests
-imageio-ffmpeg
-curl_cffi
+# pinned: a hijacked or broken new release can't reach the bot (it holds the bot token and the owner's business chats).
+# Bump on purpose when YouTube breaks (the health check alerts the owner): pip index versions yt-dlp
+yt-dlp[default]==2026.12.12
+requests==2.34.2
+imageio-ffmpeg==0.8.2
+curl_cffi==0.17.1

@@ -8,7 +8,8 @@ class handler(BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get("Content-Length") or 0)
         p = json.loads(self.rfile.read(n) or b"{}")
-        if p.get("secret") != core.SECRET:
+        import hmac
+        if not hmac.compare_digest(str(p.get("secret") or ""), core.SECRET):
             self.send_response(403); self.end_headers(); return
         jid = p.get("job_id")
         if jid:

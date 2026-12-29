@@ -20,6 +20,8 @@ def handle_business(u):
                  **core.who(owner))
         if uid:
             tg("sendMessage", chat_id=uid, text=T[lang][key], parse_mode="HTML")
+            if c.get("is_enabled"):
+                biz_rights_warn(c, lang, force=True)
         return
     m = u["business_message"]
     bc = m.get("business_connection_id")
@@ -34,9 +36,41 @@ def handle_business(u):
     if not conn.get("is_enabled") or not core.biz_can_reply(conn):
         return
     lang = lang_of(owner)
+    biz_rights_warn(conn, lang)
+    sender = (m.get("from") or {}).get("id")
+    if sender != owner.get("id") and core.biz_only_mine(owner.get("id")):
+        return    # the owner chose: only links they send themselves
     core.log("link", owner.get("id"), lang=lang, platform=kind, fmt="mp4", source="business", **core.who(owner))
     core.kick_worker({"mode": "business", "bc": bc, "chat_id": m["chat"]["id"], "reply_to": m["message_id"],
                       "url": url, "owner": owner.get("id"), "lang": lang})
+
+
+RIGHTS_RU = {"can_read_messages": None, "can_reply": None,     # needed
+             "can_delete_sent_messages": "удалять свои сообщения", "can_delete_all_messages": "удалять любые сообщения",
+             "can_edit_name": "менять имя", "can_edit_bio": "менять био", "can_edit_profile_photo": "менять фото профиля",
+             "can_edit_username": "менять username", "can_change_gift_settings": "настройки подарков",
+             "can_view_gifts_and_stars": "видеть подарки и звёзды", "can_convert_gifts_to_stars": "обменивать подарки на звёзды",
+             "can_transfer_and_upgrade_gifts": "передавать подарки", "can_transfer_stars": "переводить звёзды",
+             "can_manage_stories": "управлять историями"}
+
+
+def biz_rights_warn(conn, lang, force=False):
+    """The bot only needs 'reply to messages'. Any extra right granted to it is a risk the owner took for
+    nothing: name them and say where to switch them off (at most once a day, or right on connecting)."""
+    r = conn.get("rights")
+    if not isinstance(r, dict):
+        return
+    extra = [RIGHTS_RU.get(k) or k for k, v in r.items() if v and RIGHTS_RU.get(k, k)]
+    owner = (conn.get("user") or {}).get("id")
+    if not extra or not owner:
+        return
+    k = f"biz_rights_warned:{owner}"
+    last = float((core.kv_get(k) or {}).get("v") or 0)
+    if not force and time.time() - last < 24 * 3600:
+        return
+    core.kv_set(k, str(time.time()))
+    tg("sendMessage", chat_id=conn.get("user_chat_id") or owner, parse_mode="HTML",
+       text=T[lang]["biz_rights"].format(rights=", ".join(extra)))
 
 
 def handle_cookie_upload(m, doc):
@@ -326,6 +360,10 @@ def handle(u):
                                    {"text": "🇺🇿 O'zbek", "callback_data": "lang:uz"},
                                    {"text": "🇬🇧 English", "callback_data": "lang:en"}]]}
         return tg("sendMessage", chat_id=chat, text=T[lang]["lang_ask"], reply_markup=kb)
+    if text.startswith(("/biz_mine", "/biz_all")):
+        mine = text.startswith("/biz_mine")
+        core.kv_set(f"biz_mine:{m['from']['id']}", "1" if mine else "")
+        return tg("sendMessage", chat_id=chat, parse_mode="HTML", text=T[lang]["biz_mine_on" if mine else "biz_all_on"])
     if text.startswith("/business"):
         tg("sendMessage", chat_id=chat, text=T[lang]["biz_help"], parse_mode="HTML")
         return
@@ -379,8 +417,9 @@ def handle(u):
         u = m["from"]
         core.log("feedback", u["id"], lang=lang, detail=text[:500])
         if core.admin_id():
-            tg("sendMessage", chat_id=core.admin_id(), text=f"💬 Отзыв от {u.get('first_name', '')} "
-               f"@{u.get('username') or '—'} (id {u['id']}):\n\n{text[:3500]}")
+            tg("sendMessage", chat_id=core.admin_id(), parse_mode="HTML", disable_web_page_preview=True,
+               text=core.html_escape(f"💬 Отзыв от {u.get('first_name', '')} @{u.get('username') or '—'} (id {u['id']}):")
+               + f"\n\n<pre>{core.html_escape(text[:3500])}</pre>")
         tg("sendMessage", chat_id=chat, text=T[lang]["fb_thanks"], reply_to_message_id=m["message_id"])
         return
     if not url:
@@ -418,7 +457,9 @@ def relay_to_admin(m, text, lang, kind):
     note = "" if n + 1 < RELAY_PER_DAY else f"\n(лимит {RELAY_PER_DAY} в день, дальше сегодня не пересылаю)"
     head = f"✉️ {name}{nick} (id {u.get('id')}, {lang}) написал(а) не ссылку{' — ' + kind if kind == 'bad_host' else ''}:{note}"
     if text and not any(m.get(t) for t in MEDIA_TYPES):
-        tg("sendMessage", chat_id=admin, text=f"{head}\n\n{text[:3500]}", disable_web_page_preview=True)
+        # in <pre>: any link a stranger wrote stays plain text, so the owner can't open a phishing page by a tap
+        tg("sendMessage", chat_id=admin, parse_mode="HTML", disable_web_page_preview=True,
+           text=f"{core.html_escape(head)}\n\n<pre>{core.html_escape(text[:3500])}</pre>")
     else:
         tg("sendMessage", chat_id=admin, text=head)
         tg("copyMessage", chat_id=admin, from_chat_id=m["chat"]["id"], message_id=m["message_id"])
@@ -440,7 +481,8 @@ class handler(BaseHTTPRequestHandler):
         self._ok()
 
     def do_POST(self):
-        if self.headers.get("X-Telegram-Bot-Api-Secret-Token") != core.SECRET:
+        import hmac
+        if not hmac.compare_digest(self.headers.get("X-Telegram-Bot-Api-Secret-Token") or "", core.SECRET):
             self.send_response(403); self.end_headers(); return
         n = int(self.headers.get("Content-Length") or 0)
         try:
