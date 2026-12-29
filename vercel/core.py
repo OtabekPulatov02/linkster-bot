@@ -2003,6 +2003,26 @@ def ad_for(uid):
     return {**ad, "link": f"{base}/api/r?a={quote(ad['id'])}&u={uid}"}
 
 
+def rate_ask(uid, lang="ru"):
+    tx = T.get(lang, T["ru"])
+    return tg("sendMessage", chat_id=uid, text=tx["rate_q"], reply_markup={"inline_keyboard": [[
+        {"text": "⭐" * k, "callback_data": f"rate:{k}"} for k in (1, 2, 3)], [
+        {"text": "⭐" * k, "callback_data": f"rate:{k}"} for k in (4, 5)]]})
+
+
+def rate_ask_queue():
+    """Owner-requested re-rating prompts (kv rate_ask = "id,id"), sent by the watchdog. A new rating replaces
+    the user's old one in the averages."""
+    ids = [int(x) for x in ((kv_get("rate_ask") or {}).get("v") or "").split(",") if x.strip().isdigit()]
+    if not ids:
+        return 0
+    kv_set("rate_ask", "")
+    for uid in ids[:20]:
+        r = rate_ask(uid, "ru")
+        log("rate_ask", uid, detail="sent" if r.get("ok") else str(r)[:200])
+    return len(ids)
+
+
 def growth_nudge(uid, lang):
     """After the 3rd successful download in private chat, suggest adding the bot to a group (once per user)."""
     try:
@@ -2011,9 +2031,7 @@ def growth_nudge(uid, lang):
         kv_set(k, str(n))
         if n == 6:
             tx = T.get(lang, T["ru"])
-            tg("sendMessage", chat_id=uid, text=tx["rate_q"], reply_markup={"inline_keyboard": [[
-                {"text": "⭐" * k, "callback_data": f"rate:{k}"} for k in (1, 2, 3)], [
-                {"text": "⭐" * k, "callback_data": f"rate:{k}"} for k in (4, 5)]]})
+            rate_ask(uid, lang)
         if n == 3:
             tx = T.get(lang, T["ru"])
             tg("sendMessage", chat_id=uid, text=tx["nudge_group"], parse_mode="HTML",
@@ -2058,7 +2076,7 @@ def run_watchdog():
     if int(st.get("lost1h") or 0) >= 3:
         alert_admin("lost_spike", f"🚨 За час потеряно задач: {st.get('lost1h')} — воркер падает или упирается в лимит времени.",
                     every=2 * 3600)
-    for check in (problems_digest, webhook_check, health_due):
+    for check in (problems_digest, webhook_check, health_due, rate_ask_queue):
         try:
             out[check.__name__] = check()
         except Exception as e:
