@@ -58,6 +58,10 @@
       "destination": "/users.html"
     },
     {
+      "source": "/admin/ratings",
+      "destination": "/ratings.html"
+    },
+    {
       "source": "/admin/history",
       "destination": "/history.html"
     },

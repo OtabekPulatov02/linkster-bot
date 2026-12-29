@@ -59,6 +59,18 @@ class handler(BaseHTTPRequestHandler):
         q = parse_qs(urlparse(self.path).query)
         key = self.headers.get("X-Admin-Key") or (q.get("key") or [""])[0]
         days = int((q.get("days") or ["14"])[0] or 14)
+        if (q.get("only") or [""])[0] == "ratings":
+            try:
+                rt = requests.post(f"{SB()}/rest/v1/rpc/linkster_ratings_list", timeout=15, headers=HDR(),
+                                   json={"p_key": key, "p_limit": 500})
+            except Exception:
+                return self._send(502, b'{"error":"upstream"}')
+            if rt.status_code != 200:
+                return self._send(403, b'{"error":"denied"}')
+            data = {"ratings": rt.json()}
+            data["unnamed"] = [r["user_id"] for r in data["ratings"] if not (r.get("first_name") or r.get("username"))][:60]
+            fill_names(data)
+            return self._send(200, json.dumps(data, ensure_ascii=False).encode())
         if (q.get("only") or [""])[0] == "users":
             try:
                 ru = requests.post(f"{SB()}/rest/v1/rpc/linkster_users_list", timeout=15, headers=HDR(),
@@ -86,10 +98,13 @@ class handler(BaseHTTPRequestHandler):
             data["refs"] = []
         try:
             rt = requests.post(f"{SB()}/rest/v1/rpc/linkster_ratings_list", timeout=10, headers=HDR(),
-                               json={"p_key": key, "p_limit": 100})
-            data["ratings"] = rt.json() if rt.status_code == 200 else []
+                               json={"p_key": key, "p_limit": 500})
+            rl = rt.json() if rt.status_code == 200 else []
+            data["ratings_sum"] = {"n": len(rl), "avg": round(sum(int(r.get("stars") or 0) for r in rl) / len(rl), 2) if rl else None,
+                                   "last": rl[0]["ts"] if rl else None}
         except Exception:
-            data["ratings"] = []
+            data["ratings_sum"] = {"n": 0, "avg": None}
+        data["ratings"] = []
         try:
             ru = requests.post(f"{SB()}/rest/v1/rpc/linkster_users_list", timeout=15, headers=HDR(), json={"p_key": key})
             data["users"] = ru.json() if ru.status_code == 200 else []
