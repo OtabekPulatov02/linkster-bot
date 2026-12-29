@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { envTex, makeSky, canvasTex, noise, windowsTex, shadowSun, Bursts } from './engine.js';
-import { makeHero, animateHero } from './hero.js';
+import { makeHero3D, updateHero3D } from './hero3d.js';
 
 function makeBlaster(hero) {
   const g = new THREE.Group();
@@ -13,8 +13,10 @@ function makeBlaster(hero) {
   add(new RoundedBoxGeometry(0.07, 0.14, 0.08, 3, 0.02), body, 0, -0.1, 0.0);
   add(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 12), body, 0, 0.01, 0.4).rotation.x = Math.PI / 2;
   add(new RoundedBoxGeometry(0.1, 0.025, 0.3, 2, 0.01), glow, 0, 0.065, 0.12);
-  g.position.set(0, -0.36, 0.06); g.rotation.x = Math.PI / 2;
-  hero.R.el.add(g);
+  hero.root.updateWorldMatrix(true, true);
+  const ws = hero.bones.RightHand.getWorldScale(new THREE.Vector3());   // the rig is scaled; undo it for the gun
+  g.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
+  hero.bones.RightHand.add(g);   // orientation is set every frame to point where Kai aims
   return g;
 }
 
@@ -79,7 +81,7 @@ export function create(api) {
     b.position.set(Math.cos(a) * r, h / 2 - 30, Math.sin(a) * r - 20); scene.add(b);
   }
 
-  const hero = makeHero(); hero.root.rotation.y = Math.PI; scene.add(hero.root);
+  const hero = makeHero3D(); hero.root.rotation.y = Math.PI; scene.add(hero.root);
   const gun = makeBlaster(hero);
   const fx = new Bursts(scene, 900);
   const flash = new THREE.PointLight(0x00e5ff, 0, 8); scene.add(flash);
@@ -135,7 +137,12 @@ export function create(api) {
       const k = Math.min(1, dt * 10);
       let dy = aimYaw - hero.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       hero.root.rotation.y += dy * k;
-      animateHero(hero, dt, alive ? 'aim' : 'idle');
+      updateHero3D(hero, dt, alive ? 'aim' : 'idle');
+      // blaster: in the hand, barrel along Kai's facing direction
+      hero.root.updateWorldMatrix(true, true);
+      const hq = hero.bones.RightHand.getWorldQuaternion(new THREE.Quaternion());
+      const want = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, hero.root.rotation.y, 0));
+      gun.quaternion.copy(hq.invert().multiply(want));
       waveT -= dt;
       if (alive && toSpawn > 0 && waveT <= 0) { spawnT -= dt; if (spawnT <= 0) { spawnDrone(); toSpawn--; spawnT = Math.max(0.35, 1.1 - wave * 0.08); } }
       if (alive && toSpawn === 0 && drones.length === 0) { nextWave(); waveT = 1.5; api.hint(`${{ ru: 'Волна', uz: "To'lqin", en: 'Wave' }[L]} ${wave}`, 1400); }

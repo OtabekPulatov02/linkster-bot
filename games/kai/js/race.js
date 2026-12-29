@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { envTex, makeSky, canvasTex, noise, windowsTex, shadowSun, Bursts } from './engine.js';
-import { makeHero, animateHero } from './hero.js';
+import { makeHero3D, updateHero3D } from './hero3d.js';
 
 const LANES = [-3.4, 0, 3.4];
 const rb = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 5, r);
@@ -109,7 +109,7 @@ export function create(api) {
 
   // player
   const car = makeCar(0xff5a14, true); scene.add(car);
-  const hero = makeHero(); hero.root.scale.setScalar(0.92); hero.root.position.set(-0.4, 0.15, 0.82); hero.root.rotation.y = Math.PI; car.add(hero.root);
+  const hero = makeHero3D(); hero.root.scale.setScalar(0.9); hero.root.position.set(-0.4, -0.02, 0.95); hero.root.rotation.y = Math.PI; car.add(hero.root);
   const headL = new THREE.SpotLight(0xfff1dd, 120, 60, 0.45, 0.5, 1.4); headL.position.set(0, 1, -2); headL.target.position.set(0, 0, -25);
   car.add(headL, headL.target);
   const glow = new THREE.PointLight(0xff3a2a, 1.2, 4); glow.position.set(0, 0.3, 2.6); car.add(glow);
@@ -181,7 +181,7 @@ export function create(api) {
         if (c.position.z > 15) { scene.remove(c); coins.splice(i, 1); }
       }
       fx.update(dt);
-      animateHero(hero, dt, 'drive');
+      updateHero3D(hero, dt, 'drive');
       // chase camera
       shake = Math.max(0, shake - dt);
       const narrow = innerWidth / innerHeight < 0.8;

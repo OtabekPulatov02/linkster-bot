@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { envTex, makeSky, canvasTex, noise, windowsTex, shadowSun, Bursts } from './engine.js';
-import { makeHero, animateHero } from './hero.js';
+import { makeHero3D, updateHero3D } from './hero3d.js';
 
 const LANES = [-2, 0, 2];
 const SEG = 24;
@@ -49,7 +49,7 @@ export function create(api) {
     r.position.set(0, 3, -i * 60 - 30); scene.add(r); props.push({ o: r, span: 360 });
   }
 
-  const hero = makeHero(); hero.root.rotation.y = Math.PI; scene.add(hero.root);
+  const hero = makeHero3D(); hero.root.rotation.y = Math.PI; scene.add(hero.root);
   const trail = new THREE.PointLight(0x00e5ff, 1.2, 4); scene.add(trail);
   const fx = new Bursts(scene, 500);
 
@@ -100,9 +100,8 @@ export function create(api) {
       slide = Math.max(0, slide - dt);
       x += (LANES[lane] - x) * Math.min(1, dt * 12);
       hero.root.position.set(x, y, 0);
-      hero.root.scale.y = slide > 0 && y === 0 ? 0.62 : 1;
       hero.root.rotation.z = (LANES[lane] - x) * -0.12;
-      animateHero(hero, dt, !alive ? 'idle' : y > 0.05 ? 'jump' : 'run', speed / 15);
+      updateHero3D(hero, dt, !alive ? 'idle' : y > 0.05 ? 'jump' : slide > 0 ? 'slide' : 'run', speed / 15);
       trail.position.set(x, 0.6 + y, 0.8);
       // world scroll
       for (const s of segs) { s.position.z += mv; if (s.position.z > SEG * 1.5) s.position.z -= SEG * segs.length; }
