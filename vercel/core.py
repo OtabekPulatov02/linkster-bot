@@ -771,16 +771,28 @@ def instagram_check():
                 state, detail = "busy", f"{e.detail}"[:200]
                 continue
             return "dead", f"{e.key}: {e.detail}"[:200]
+        except Exception as e:      # timeout / reset on this proxy IP: a network hiccup, not a dead session
+            state, detail = "busy", f"network: {repr(e)[:150]}"
+            continue
     return state, detail
 
 
 def run_health(notify_ok=False):
     """Daily (cron) and after a cookie upload: tell the owner when YouTube or Instagram need new cookies."""
-    rot = rotate_cookies(min_age=3 * 3600)
-    ok, detail = youtube_check()
+    try:
+        rot = rotate_cookies(min_age=3 * 3600)
+    except Exception as e:
+        rot = repr(e)[:100]
+    try:
+        ok, detail = youtube_check()
+    except Exception as e:       # one check's network hiccup must not abort the other
+        ok, detail = False, f"network: {repr(e)[:150]}"
     if ok:
         kv_set("yt_last_ok", str(time.time()))
-    igs, igd = instagram_check()
+    try:
+        igs, igd = instagram_check()
+    except Exception as e:
+        igs, igd = "busy", f"network: {repr(e)[:150]}"
     if notify_ok and admin_id():
         lines = ["✅ YouTube: работает." if ok else f"⚠️ YouTube: не пускает ({detail[:150]})",
                  ("🛡 Резидентный прокси: подключён." if os.environ.get("PROXY_URL") else
@@ -2220,7 +2232,8 @@ def problems_digest():
         return len(rows)
     lines = [f"🔴 <b>Проблемы за последние минуты: {len(rows)}</b>"]
     for r in rows[:15]:
-        name = " ".join(x for x in (r.get("first_name"), r.get("last_name")) if x) or f"id {r.get('user_id')}"
+        name = (" ".join(x for x in (r.get("first_name"), r.get("last_name")) if x)
+                or (f"id {r['user_id']}" if r.get("user_id") else "фоновая задача"))
         nick = f" @{r['username']}" if r.get("username") else ""
         t = datetime.fromisoformat(r["ts"]).astimezone(timezone.utc).timestamp() + 5 * 3600
         when = time.strftime("%H:%M", time.gmtime(t))
@@ -2228,7 +2241,8 @@ def problems_digest():
             ERR_RU.get(r.get("err") or "", r.get("err") or "ошибка")
         plat = {"yt": "YouTube", "ig": "Instagram"}.get(r.get("platform"), r.get("platform") or "")
         det = html_escape((r.get("detail") or "")[:160])
-        lines.append(f"• {when} {html_escape(name + nick)} · {plat} {r.get('fmt') or ''} · <b>{what}</b>"
+        pf = f" · {plat} {r.get('fmt') or ''}".rstrip() if plat else ""
+        lines.append(f"• {when} {html_escape(name + nick)}{pf} · <b>{what}</b>"
                      f"{' · ' + r['source'] if r.get('source') not in (None, 'bot') else ''}\n  <code>{det}</code>")
     if len(rows) > 15:
         lines.append(f"…и ещё {len(rows) - 15}")
