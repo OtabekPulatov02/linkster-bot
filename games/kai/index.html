@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07080d">
+<title>KAI · 24 мира</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2307080d'/><path d='M14 46V18h7v11l11-11h9L29 30l13 16h-9l-9-11-3 3v8z' fill='%23ff7a1a'/><circle cx='49' cy='18' r='5' fill='%2300e5ff'/></svg>">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="loader"><div class="ring"></div><div class="lt">KAI</div></div>
+
+<!-- hub -->
+<section id="hub" class="hide">
+  <header class="top">
+    <div class="brand"><b>KAI</b><span data-t="tag"></span></div>
+    <div class="best"><small data-t="coins"></small><b id="coins">0</b></div>
+  </header>
+  <div class="hero-cap">
+    <h1 data-t="title"></h1>
+    <p data-t="sub"></p>
+  </div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <h2 data-t="worlds"></h2>
+    <div id="cards" class="cards"></div>
+  </div>
+</section>
+
+<!-- in-game HUD -->
+<section id="hud" class="hide">
+  <button id="back" class="icon" aria-label="back">✕</button>
+  <div class="stats"><div><small data-t="score"></small><b id="score">0</b></div><div id="extra"></div></div>
+  <div id="hint" class="hint"></div>
+  <div id="bar" class="hp hide"><i></i></div>
+</section>
+
+<!-- result -->
+<section id="over" class="hide">
+  <div class="card-over">
+    <h3 id="overTitle"></h3>
+    <div class="big" id="overScore">0</div>
+    <div class="sm" id="overBest"></div>
+    <div class="row">
+      <button id="again" class="btn primary" data-t="again"></button>
+      <button id="toHub" class="btn" data-t="hub"></button>
+    </div>
+  </div>
+</section>
+
+<div id="toast" class="toast hide"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
