@@ -93,6 +93,21 @@ svg text{font-size:10.5px;fill:#74748c;font-weight:600}
 .it .det b{color:#fff}
 .it.tap,.k.tap{cursor:pointer}.k.tap:active{background:var(--card2)}
 .it.tap:active{background:var(--card2)}
+/* data tables */
+.tw{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;font-weight:600;white-space:nowrap}
+.tbl th{position:sticky;top:0;background:var(--card2);color:var(--muted);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;text-align:left;padding:9px 10px}
+.tbl td{padding:9px 10px;border-top:1px solid var(--line);vertical-align:middle}
+.tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tbl td.u{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:800;letter-spacing:.02em}
+.tbl th:first-child,.tbl td:first-child{position:sticky;left:0;background:var(--card);z-index:1}
+.tbl th:first-child{background:var(--card2);z-index:2}
+.tbl tr.r{cursor:pointer}.tbl tr.r:active td{background:var(--card2)}
+.tbl td.m{color:var(--muted)}
+.tbl tr.det td{white-space:normal;font-size:12.5px;color:#c4c4d4;word-break:break-word;background:var(--card2);position:static}
+.tbl tr.det td b{color:#fff}
+.tbl tr.det .dw{position:sticky;left:10px;max-width:min(1040px,calc(100vw - 64px))}
+@media(max-width:520px){.tbl{font-size:12.5px}.tbl td,.tbl th{padding:8px 8px}}
 .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:800;white-space:nowrap}
 .tag.ok{background:rgba(61,220,151,.13);color:var(--ok)}.tag.bad{background:rgba(255,107,129,.13);color:var(--err)}
 .tag.mid{background:rgba(255,255,255,.07);color:var(--muted)}.tag.v{background:rgba(107,75,255,.2);color:#c4b5ff}
@@ -174,7 +189,7 @@ svg text{font-size:10.5px;fill:#74748c;font-weight:600}
     </div>
     <div class="chips" id="us" style="margin-bottom:10px;align-items:center"><span style="flex:none;color:var(--muted);font-size:12px;font-weight:700;margin-right:2px">Сортировка</span><button data-s="first_seen" class="on">Новые</button><button data-s="last_seen">Недавно были</button><button data-s="ok">Больше скачали</button><button data-s="fail">Больше ошибок</button></div>
     <div class="sum" id="usum"></div>
-    <div class="list" id="ulist"></div>
+    <div class="tw"><table class="tbl"><thead><tr><th>Пользователь</th><th>Язык</th><th>Пришёл</th><th class="n">Скачал</th><th class="n">Ошибок</th><th>Активен</th><th>Метки</th></tr></thead><tbody id="ulist"></tbody></table></div>
     <button class="more hide" id="umore">Показать ещё</button>
   </section>
 
@@ -186,7 +201,7 @@ svg text{font-size:10.5px;fill:#74748c;font-weight:600}
       <div class="chips" id="dpl"><button data-v="" class="on">Все платформы</button><button data-v="yt">YouTube</button><button data-v="ig">Instagram</button></div>
     </div>
     <div class="sum" id="dsum"></div>
-    <div class="list" id="dlist"></div>
+    <div class="tw"><table class="tbl"><thead><tr><th>Пользователь</th><th>Статус</th><th>Сайт</th><th>Формат</th><th>Когда</th><th class="n">Время</th><th class="n">Размер</th><th>Откуда</th></tr></thead><tbody id="dlist"></tbody></table></div>
     <button class="more hide" id="dmore">Показать ещё</button>
   </section>
 
@@ -210,7 +225,7 @@ let key=localStorage.getItem('lk_admin')||'', days=+(localStorage.getItem('lk_da
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const N=n=>(n||0).toLocaleString('ru-RU');
 const MB=b=>b>=1e9?(b/1e9).toFixed(1)+' ГБ':b>=1e6?(b/1e6).toFixed(1)+' МБ':b>=1e3?Math.round(b/1e3)+' КБ':(b||0)+' Б';
-const PL={yt:'YouTube',ig:'Instagram',x:'X',tt:'TikTok',fb:'Facebook',vk:'VK',pin:'Pinterest',sc:'SoundCloud',tw:'Twitch',rt:'Rutube',ok:'OK',dm:'Dailymotion',rd:'Reddit',vm:'Vimeo'},SRC={bot:'Бот',miniapp:'Mini App',business:'Business',group:'Группы',inline:'Инлайн'},LG={ru:'Русский',uz:'O‘zbek',en:'English'},FL={ru:'🇷🇺',uz:'🇺🇿',en:'🇬🇧'};
+const PL={yt:'YouTube',ig:'Instagram',x:'X',tt:'TikTok',fb:'Facebook',vk:'VK',pin:'Pinterest',sc:'SoundCloud',tw:'Twitch',rt:'Rutube',ok:'OK',dm:'Dailymotion',rd:'Reddit',vm:'Vimeo',th:'Threads',tb:'Tumblr',bs:'Bluesky',im:'Imgur',bb:'Bilibili',kk:'Kick',st:'Streamable','9g':'9GAG',cb:'Coub',rb:'Rumble',bc:'Bandcamp',mc:'Mixcloud',sn:'Snapchat'},SRC={bot:'Бот',miniapp:'Mini App',business:'Business',group:'Группы',inline:'Инлайн'},LG={ru:'Русский',uz:'O‘zbek',en:'English'},FL={ru:'🇷🇺',uz:'🇺🇿',en:'🇬🇧'};
 const ERR={tg_timeout:'Telegram не принял',no_video:'Только фото',story_gone:'История исчезла',ig_profile:'Ссылка на профиль',ig_audio:'Ссылка на звук',story_login:'Истории: нет сессии IG',age:'18+',geo:'Закрыто для региона',login:'Вход / бот-защита',private:'Недоступно',blocked:'Блокировка IP',fail:'Прочая ошибка',timeout:'Таймаут',too_big:'Слишком большое',too_long:'Длиннее 30 мин',live:'Прямой эфир',busy:'Сервер занят',ig_hiccup:'Сбой Instagram',lost:'Задача потерялась'};
 const dt=v=>v?new Date(v).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
 const tm=v=>v?new Date(v).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
@@ -260,6 +275,15 @@ function dlItem(r,full){
   return `<div class="it${r.detail?' tap':''}" data-x="1"><div class="l1"><span class="who">${code(r)}</span>${tag}</div>
     <div class="l2"><span>${full?dt(r.ts):ago(r.ts)}</span><span>${meta}</span></div>${r.detail?`<div class="det hide">${esc(r.detail)}</div>`:''}</div>`;
 }
+function dlRow(r){
+  const ok=r.kind==='job_ok', ref=r.kind==='job_refused';
+  const tag=`<span class="tag ${ok?'ok':ref?'mid':'bad'}">${ok?'ок':(ref?'отказ: ':'')+esc(ERR[r.err]||r.err||'ошибка')}</span>`;
+  return `<tr class="r" data-x="1"><td class="u">${code(r)}</td><td>${tag}</td><td>${esc(PL[r.platform]||r.platform||'—')}</td><td class="m">${esc((r.fmt||'—').toUpperCase())}</td><td class="m">${dt(r.ts)}</td>
+    <td class="n">${r.ms?(r.ms/1000).toFixed(1)+' с':'—'}</td><td class="n">${r.bytes?MB(r.bytes):'—'}</td><td class="m">${esc(SRC[r.source]||r.source||'—')}</td></tr>`+
+    (r.detail?`<tr class="det hide"><td colspan="8"><div class="dw">${esc(r.detail)}</div></td></tr>`:'');
+}
+const TD=(n,html)=>`<tr><td colspan="${n}" style="position:static"><div class="empty">${html}</div></td></tr>`;
+document.addEventListener('click',e=>{const tr=e.target.closest('tr.r[data-x]');if(!tr||e.target.closest('a,button'))return;const d=tr.nextElementSibling;if(d&&d.classList.contains('det'))d.classList.toggle('hide')});
 document.addEventListener('click',e=>{const it=e.target.closest('.it[data-x]');if(!it||e.target.closest('a,button'))return;const d=it.querySelector('.det');if(d)d.classList.toggle('hide')});
 
 // ---------- overview
@@ -305,11 +329,11 @@ function renderUsers(){
   L.sort((a,b)=>us==='ok'||us==='fail'?(b[us]||0)-(a[us]||0):new Date(b[key2]||b[us]||0)-new Date(a[key2]||a[us]||0));
   $('usum').innerHTML=`<span>Показано <b>${N(Math.min(L.length,ushow))}</b> из <b>${N(L.length)}</b></span><span>всего ${N(US.length)}</span>`;
   $('ulist').innerHTML=L.slice(0,ushow).map(u=>{
-    const tags=[u.business?'<span class="tag v">Business</span>':'',u.blocked?'<span class="tag bad">заблокировал</span>':'',u.rating?`<span class="stars">${'★'.repeat(+u.rating||0)}</span>`:''].join(' ');
-    return `<div class="it tap" data-x="1"><div class="l1"><span class="who">${code(u)} ${FL[u.lang]||''}</span><span>${tags}</span></div>
-      <div class="l2"><span>пришёл ${dt(u.first_start||u.first_seen)}</span><span>скачал ${N(u.ok)}${u.fail?' · ошибок '+N(u.fail):''}</span><span>активен ${ago(u.last_seen)}</span></div>
-      <div class="det hide">Источник: <b>${esc(src(u.start_src))}</b><br>Instagram ${N(u.ig)} · YouTube ${N(u.yt)} · MP3 ${N(u.mp3)}<br>Где качал: ${esc((u.sources||[]).map(x=>SRC[x]||x).join(', ')||'—')}<br>
-      Последняя загрузка: ${dt(u.last_dl)}<br><button class="link" data-hist="${esc(u.uid)}" style="margin-top:8px">Загрузки этого пользователя →</button></div></div>`}).join('')||'<div class="empty">Никого не найдено</div>';
+    const tags=[u.business?'<span class="tag v">Business</span>':'',u.blocked?'<span class="tag bad">заблокировал</span>':'',u.rating?`<span class="stars">${'★'.repeat(+u.rating||0)}</span>`:''].filter(Boolean).join(' ')||'<span class="m">—</span>';
+    return `<tr class="r" data-x="1"><td class="u">${code(u)}</td><td>${FL[u.lang]||esc(u.lang||'—')}</td><td class="m">${dt(u.first_start||u.first_seen)}</td>
+      <td class="n">${N(u.ok)}</td><td class="n"${u.fail?' style="color:var(--err)"':''}>${u.fail?N(u.fail):'—'}</td><td class="m">${ago(u.last_seen)}</td><td>${tags}</td></tr>
+      <tr class="det hide"><td colspan="7"><div class="dw">Источник: <b>${esc(src(u.start_src))}</b> · Instagram ${N(u.ig)} · YouTube ${N(u.yt)} · MP3 ${N(u.mp3)}<br>Где качал: ${esc((u.sources||[]).map(x=>SRC[x]||x).join(', ')||'—')} · Последняя загрузка: ${dt(u.last_dl)}<br>
+      <button class="link" data-hist="${esc(u.uid)}" style="margin-top:8px">Загрузки этого пользователя →</button></div></td></tr>`}).join('')||TD(7,'Никого не найдено');
   $('umore').classList.toggle('hide',L.length<=ushow);
 }
 function chips(id,fn){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...$(id).querySelectorAll("button")].forEach(x=>x.classList.toggle("on",x===b));fn(b)})}
@@ -322,17 +346,17 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-hist]');if
 let dst='', dpl='', dq='', dlast=null, dbusy=false, dseq=0;
 async function loadDl(reset){
   if(dbusy&&!reset)return; dbusy=true; const my=++dseq;
-  if(reset){dlast=null;$('dlist').innerHTML='<div class="empty">Загрузка…</div>';$('dmore').classList.add('hide')}
+  if(reset){dlast=null;$('dlist').innerHTML=TD(8,'Загрузка…');$('dmore').classList.add('hide')}
   const p=new URLSearchParams({limit:40}); if(dlast)p.set('before',dlast); if(dst)p.set('status',dst); if(dpl)p.set('platform',dpl); if(dq)p.set('q',dq);
   try{
     const s=await api('/api/history?'+p); if(my!==dseq)return;
-    const html=s.rows.map(r=>dlItem(r,true)).join('');
-    if(reset)$('dlist').innerHTML=html||'<div class="empty">Ничего не найдено</div>'; else $('dlist').insertAdjacentHTML('beforeend',html);
+    const html=s.rows.map(dlRow).join('');
+    if(reset)$('dlist').innerHTML=html||TD(8,'Ничего не найдено'); else $('dlist').insertAdjacentHTML('beforeend',html);
     if(s.rows.length)dlast=s.rows[s.rows.length-1].ts;
-    const shown=$('dlist').querySelectorAll('.it').length;
+    const shown=$('dlist').querySelectorAll('tr.r').length;
     $('dsum').innerHTML=`<span>Найдено <b>${N(s.total)}</b></span><span style="color:var(--ok)">ок ${N(s.ok)}</span><span style="color:var(--err)">ошибок ${N(s.fail)}</span>${s.refused?`<span>отказов ${N(s.refused)}</span>`:''}<span>показано ${N(shown)}</span>`;
     $('dmore').classList.toggle('hide',shown>=s.total||s.rows.length<40);
-  }catch(e){ if(my===dseq&&reset)$('dlist').innerHTML='<div class="empty">Ошибка сети</div>' }
+  }catch(e){ if(my===dseq&&reset)$('dlist').innerHTML=TD(8,'Ошибка сети') }
   finally{ if(my===dseq)dbusy=false }
 }
 chips('dst',b=>{dst=b.dataset.v;loadDl(true)}); chips('dpl',b=>{dpl=b.dataset.v;loadDl(true)});
