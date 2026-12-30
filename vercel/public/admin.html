@@ -299,7 +299,7 @@ function renderHome(s){
   const t=s.totals,td=s.today,tot=t.ok+t.fail,rs=s.ratings_sum||{};
   $('a-users').textContent=N(t.users);
   $('a-dl').textContent=N(t.ok); $('a-bytes').textContent=MB(t.bytes);
-  $('a-rate').textContent=tot?Math.round(t.ok/tot*100)+'%':'–'; { const f=s.fail_since??t.fail; $('a-avg').innerHTML=`<span class="errall"${f?'':' style="color:var(--ok)"'}>${f?N(f)+' '+(f%10===1&&f%100!==11?'ошибка':[2,3,4].includes(f%10)&&![12,13,14].includes(f%100)?'ошибки':'ошибок')+(s.err_since?' с '+dt(s.err_since):' всего'):'ошибок нет'+(s.err_since?' с '+dt(s.err_since):'')}</span>`;
+  $('a-rate').textContent=tot?Math.round(t.ok/tot*100)+'%':'–'; { const f=s.fail_since??t.fail; $('a-avg').innerHTML=f?`<span class="errall">${N(f)} ${f%10===1&&f%100!==11?'ошибка':[2,3,4].includes(f%10)&&![12,13,14].includes(f%100)?'ошибки':'ошибок'}</span>`:'';
     $('err-since').textContent=s.err_since?'с '+dt(s.err_since):''; }
   const delta=(id,n,word)=>{const e=$(id);e.className='dlt'+(n?'':' z');e.textContent=n?'+'+N(n)+' '+word:'0 сегодня';};
   delta('a-users-d',td.new_users,'сегодня'); delta('a-dl-d',td.ok,'сегодня');
