@@ -21,7 +21,9 @@ URL_RE = re.compile(r"https?://[^\s<>\"']+", re.I)
 BARE_RE = re.compile(r"(?<![\w./@-])((?:www\.|m\.|music\.|mobile\.|vm\.|vt\.|web\.|ru\.|clips\.|on\.|old\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com|"
                      r"instagram\.com|instagr\.am|x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|tiktok\.com|"
                      r"facebook\.com|fb\.watch|vk\.com|vkvideo\.ru|pinterest\.com|pin\.it|soundcloud\.com|twitch\.tv|"
-                     r"rutube\.ru|ok\.ru|dailymotion\.com|dai\.ly|reddit\.com|redd\.it|vimeo\.com)/[^\s<>\"']+)", re.I)
+                     r"rutube\.ru|ok\.ru|dailymotion\.com|dai\.ly|reddit\.com|redd\.it|vimeo\.com|threads\.net|threads\.com|"
+                     r"bsky\.app|imgur\.com|bilibili\.com|b23\.tv|kick\.com|streamable\.com|9gag\.com|coub\.com|rumble\.com|"
+                     r"mixcloud\.com|snapchat\.com|[\w-]+\.tumblr\.com|tumblr\.com|[\w-]+\.bandcamp\.com)/[^\s<>\"']+)", re.I)
 ALLOWED = {"youtube.com": "yt", "m.youtube.com": "yt", "music.youtube.com": "yt", "youtu.be": "yt",
            "youtube-nocookie.com": "yt", "instagram.com": "ig", "instagr.am": "ig",
            "x.com": "x", "twitter.com": "x", "mobile.twitter.com": "x", "mobile.x.com": "x",
@@ -34,10 +36,15 @@ ALLOWED = {"youtube.com": "yt", "m.youtube.com": "yt", "music.youtube.com": "yt"
            "clips.twitch.tv": "tw", "twitch.tv": "tw", "m.twitch.tv": "tw",
            "rutube.ru": "rt", "ok.ru": "ok", "m.ok.ru": "ok", "dailymotion.com": "dm", "dai.ly": "dm",
            "reddit.com": "rd", "old.reddit.com": "rd", "redd.it": "rd", "v.redd.it": "rd",
-           "vimeo.com": "vm", "player.vimeo.com": "vm"}
+           "vimeo.com": "vm", "player.vimeo.com": "vm",
+           "threads.net": "th", "threads.com": "th", "tumblr.com": "tb", "bsky.app": "bs", "imgur.com": "im", "i.imgur.com": "im",
+           "bilibili.com": "bb", "b23.tv": "bb", "bilibili.tv": "bb", "kick.com": "kk", "streamable.com": "st", "9gag.com": "9g",
+           "coub.com": "cb", "rumble.com": "rb", "bandcamp.com": "bc", "mixcloud.com": "mc", "snapchat.com": "sn", "t.snapchat.com": "sn"}
 SVC = {"ig": "Instagram", "yt": "YouTube", "x": "X", "tt": "TikTok", "fb": "Facebook", "vk": "VK", "pin": "Pinterest",
-       "sc": "SoundCloud", "tw": "Twitch", "rt": "Rutube", "ok": "OK", "dm": "Dailymotion", "rd": "Reddit", "vm": "Vimeo"}
-AUDIO_ONLY = {"sc"}          # these send MP3 whatever was asked
+       "sc": "SoundCloud", "tw": "Twitch", "rt": "Rutube", "ok": "OK", "dm": "Dailymotion", "rd": "Reddit", "vm": "Vimeo",
+       "th": "Threads", "tb": "Tumblr", "bs": "Bluesky", "im": "Imgur", "bb": "Bilibili", "kk": "Kick", "st": "Streamable",
+       "9g": "9GAG", "cb": "Coub", "rb": "Rumble", "bc": "Bandcamp", "mc": "Mixcloud", "sn": "Snapchat"}
+AUDIO_ONLY = {"sc", "bc", "mc"}          # these send MP3 whatever was asked
 TRACKING = re.compile(r"^(utm_\w+|s|si|igsh|igshid|_r|_t|is_from_webapp|sender_device|sender_web_id|share_\w+|mibextid|rdid|fbclid|ref|refsrc|feature|lang)$")
 X_STATUS = re.compile(r"/([A-Za-z0-9_]{1,30})/status(?:es)?/(\d{5,25})")
 
@@ -362,13 +369,13 @@ def deliver(method, field, path: Path, budget, **data):
     return r
 
 
-def send_by_url(chat_id, items, caption):
+def send_by_url(chat_id, items, caption, host_ok=None):
     """Let Telegram fetch the media itself (photos <= 5 MB, videos <= 20 MB by URL). Albums of up to 10.
     Returns True only when every message was accepted."""
     t = time.time()
     import ig
-    if not all(ig.media_host_ok(it.get("url", "")) for it in items):
-        print("[by-url] refused: media outside Instagram's CDN", file=sys.stderr, flush=True)
+    if not all((host_ok or ig.media_host_ok)(it.get("url", "")) for it in items):
+        print("[by-url] refused: media outside the site's CDN", file=sys.stderr, flush=True)
         return False
     try:
         for start in range(0, len(items), 10):
@@ -1841,6 +1848,54 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             offer_song(chat_id, lang, res.get("music"), "ig tag")
         return True
 
+    def gallery_direct(why=None):
+        """Posts from X, Threads, TikTok photos, Pinterest, VK, Reddit, Tumblr, Bluesky, Imgur: photos, albums, videos."""
+        import gallery
+        try:
+            res = gallery.fetch(url, kind, proxy(), None)
+        except gallery.GalleryError as e:
+            ig_errs.append(f"gallery: {e.detail}")
+            if e.key == "private" and why is None:
+                raise JobError("x_no_video" if kind == "x" else "private", detail=e.detail)
+            return False
+        items, head = res["items"], safe_text(res.get("caption"))[:300]
+        cap = f"{head}\n\n{tx['credit']}".strip()
+        vids = [i for i in items if i["type"] == "video"]
+        if fmt == "mp3":
+            if not vids:
+                tg("sendMessage", chat_id=chat_id, text=tx["photo_only_mp3"])
+            else:
+                status("download")
+                src = work / "g_src.mp4"; gallery.download(vids[0], src, 300 * 1024 * 1024, kind, proxy())
+                out = to_mp3(src, work / "audio.mp3", 192)
+                status("upload")
+                r = deliver("sendAudio", "audio", out, max(30, DEADLINE + 25 - (time.time() - t0)), chat_id=chat_id, caption=cap,
+                            title=(res.get("owner") or SVC.get(kind, ""))[:64])
+                finish(r, out.stat().st_size, f"{kind} gallery mp3", cap, head)
+                return True
+        status("upload")
+        sent = send_by_url(chat_id, items, cap, host_ok=lambda u: gallery.host_ok(u, kind))
+        if sent is True:
+            cache_put(url, fmt, head); done(cap); ok_log(None, detail=f"{kind} by url: {len(items)} item(s)")
+            return True
+        if sent == "partial":
+            raise JobError("fail", detail=f"{kind} by url: only part of the album was accepted")
+        status("download")
+        files, total = [], 0
+        for n, it in enumerate(items):
+            p = work / f"g_{n:02d}.{'mp4' if it['type'] == 'video' else 'jpg'}"
+            try:
+                nb = gallery.download(it, p, SPLIT_MAX if it["type"] == "video" else 10 * 1024 * 1024, kind, proxy())
+                files.append((p, "bigvideo" if it["type"] == "video" and nb > MAX_BYTES else it["type"])); total += nb
+            except Exception as e:
+                ig_errs.append(f"gallery item: {repr(e)[:80]}")
+        if not files:
+            return False
+        status("upload")
+        r = send_media(chat_id, files, cap, max(30, DEADLINE + 25 - (time.time() - t0)))
+        finish(r, total, f"{kind} gallery: {len(files)} item(s)", cap, head)
+        return True
+
     ig_errs = []
     work = Path(tempfile.mkdtemp(dir=TMP))
     try:
@@ -1866,11 +1921,18 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         status("checking")
         if kind == "ig" and ig_direct():
             return
+        import gallery
+        if kind in gallery.FIRST and gallery_direct():
+            return
+        if kind == "th":
+            raise JobError("no_video", detail="threads: " + " | ".join(ig_errs))
         try:
             info = ladder(lambda c: probe(url, work, c))
         except JobError as e:
+            if kind in gallery.KINDS and kind not in gallery.FIRST and e.key not in ("too_long", "live") and gallery_direct(e.key):
+                return
             if ig_errs:
-                e.detail = f"{e.detail} || ig direct: {' | '.join(ig_errs)}"
+                e.detail = f"{e.detail} || direct: {' | '.join(ig_errs)}"
             raise
         if info.get("is_live"):
             raise JobError("live")
@@ -2029,8 +2091,40 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
             if len(files) == len(items):
                 cache_put(url, "mp4", head)
             return ok(total, f"upload: {len(files)} of {len(items)} item(s)")
-        # YouTube: video only, squeezed under 50 MB
-        info = with_ladder(lambda c: probe(url, work, c), kind, t0, lambda k: None)
+        # posts on other sites (photos, albums, videos) before the generic video path
+        import gallery
+        def biz_gallery():
+            try:
+                res = gallery.fetch(url, kind, proxy(), None)
+            except gallery.GalleryError:
+                return False
+            items = res["items"]
+            if send_by_url(chat_id, items, cap, host_ok=lambda u: gallery.host_ok(u, kind)) is True:
+                cache_put(url, "mp4", (res.get("caption") or "")[:200])
+                ok(None, f"{kind} gallery by url: {len(items)} item(s)")
+                return True
+            files, total = [], 0
+            for n, it in enumerate(items):
+                p = work / f"bg_{n:02d}.{'mp4' if it['type'] == 'video' else 'jpg'}"
+                try:
+                    total += gallery.download(it, p, MAX_BYTES if it["type"] == "video" else 10 * 1024 * 1024, kind, proxy())
+                    files.append((p, it["type"]))
+                except Exception:
+                    pass
+            if not files:
+                return False
+            check(send_media(chat_id, files, cap, left()))
+            ok(total, f"{kind} gallery upload: {len(files)} item(s)")
+            return True
+        if kind in gallery.FIRST and biz_gallery():
+            return
+        # YouTube and other video sites: video only, squeezed under 50 MB
+        try:
+            info = with_ladder(lambda c: probe(url, work, c), kind, t0, lambda k: None)
+        except JobError:
+            if kind in gallery.KINDS and kind not in gallery.FIRST and biz_gallery():
+                return
+            raise
         if info.get("is_live"):
             raise JobError("live")
         dur = int(info.get("duration") or 0)
@@ -2091,19 +2185,19 @@ PROFILE = {
          "• Reels, посты, карусели, истории, Shorts и видео YouTube\n• MP4 или MP3 одним нажатием\n"
          "• Работает в группах и в любом чате: @linkster_bot <ссылка>\n"
          "• Telegram Premium: отвечает видео в твоих личных чатах (/business)\n\nПросто пришли ссылку 👇",
-         [("start", "Как пользоваться"), ("menu", "Все возможности 📋"), ("group", "Добавить бота в группу 👥"), ("business", "Автозагрузка в личных чатах (Premium)"), ("support", "Поддержать бота звёздами ⭐"), ("lang", "Язык / Til / Language 🌐"), ("advertise", "Реклама в боте")]),
+         [("start", "Как пользоваться"), ("menu", "Все возможности 📋"), ("sites", "Откуда можно скачивать 🌐"), ("group", "Добавить бота в группу 👥"), ("business", "Автозагрузка в личных чатах (Premium)"), ("support", "Поддержать бота звёздами ⭐"), ("lang", "Язык / Til / Language 🌐"), ("advertise", "Реклама в боте")]),
     "uz": ("Instagram va YouTube videolarini Telegramga yuklash: Reels, post, rasm, hikoya, Shorts. MP4 va MP3.",
            "📥 Linkster — Instagram va YouTube video va musiqalarini to'g'ridan-to'g'ri Telegramga yuklang.\n\n"
            "• Reels, postlar, karusellar, hikoyalar, Shorts va YouTube videolari\n• Bir bosishda MP4 yoki MP3\n"
            "• Guruhlarda va istalgan chatda ishlaydi: @linkster_bot <havola>\n"
            "• Telegram Premium: shaxsiy chatlarda video bilan javob beradi (/business)\n\nShunchaki havola yuboring 👇",
-           [("start", "Qanday foydalanish"), ("menu", "Barcha imkoniyatlar 📋"), ("group", "Botni guruhga qo'shish 👥"), ("business", "Shaxsiy chatlarda avto-yuklash (Premium)"), ("support", "Botni qo'llab-quvvatlash ⭐"), ("lang", "Til / Язык / Language 🌐"), ("advertise", "Botda reklama")]),
+           [("start", "Qanday foydalanish"), ("menu", "Barcha imkoniyatlar 📋"), ("sites", "Qaysi saytlardan yuklash mumkin 🌐"), ("group", "Botni guruhga qo'shish 👥"), ("business", "Shaxsiy chatlarda avto-yuklash (Premium)"), ("support", "Botni qo'llab-quvvatlash ⭐"), ("lang", "Til / Язык / Language 🌐"), ("advertise", "Botda reklama")]),
     "en": ("Download Instagram and YouTube videos in Telegram: Reels, posts, photos, stories, Shorts. MP4 & MP3.",
            "📥 Linkster — download videos and music from Instagram and YouTube right in Telegram.\n\n"
            "• Reels, posts, carousels, stories, Shorts and YouTube videos\n• MP4 or MP3 in one tap\n"
            "• Works in groups and in any chat: @linkster_bot <link>\n"
            "• Telegram Premium: replies with the video in your private chats (/business)\n\nJust send a link 👇",
-           [("start", "How to use"), ("menu", "All features 📋"), ("group", "Add the bot to a group 👥"), ("business", "Auto-download in private chats (Premium)"), ("support", "Support the bot with Stars ⭐"), ("lang", "Language / Язык / Til 🌐"), ("advertise", "Advertise in the bot")]),
+           [("start", "How to use"), ("menu", "All features 📋"), ("sites", "Supported sites 🌐"), ("group", "Add the bot to a group 👥"), ("business", "Auto-download in private chats (Premium)"), ("support", "Support the bot with Stars ⭐"), ("lang", "Language / Язык / Til 🌐"), ("advertise", "Advertise in the bot")]),
 }
 
 
@@ -2400,7 +2494,7 @@ def feature_push(name="groups"):
     return {"sent": sent, "failed": failed}
 
 
-PROFILE_VER = "2026-12-29-menu"
+PROFILE_VER = "2026-12-30-sites"
 
 
 def profile_sync():

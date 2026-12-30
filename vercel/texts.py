@@ -496,20 +496,20 @@ T["en"].update({"song_offer": "🎵 The reel has only a clip of «{song}». Get 
 
 # X (Twitter) support (Dec 2026)
 T["ru"].update({
-    "start": T["ru"]["start"].replace("<b>YouTube</b> или <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b>, <b>TikTok</b>, <b>X</b>, <b>VK</b>, <b>Facebook</b> и ещё 8 сайтов"),
-    "bad_host": "😕 Этот сайт пока не поддерживается. Работаю с YouTube, Instagram, TikTok, X, VK, Facebook, Pinterest, SoundCloud, Twitch, Rutube, OK, Dailymotion, Reddit и Vimeo.",
+    "start": T["ru"]["start"].replace("<b>YouTube</b> или <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b>, <b>TikTok</b>, <b>X</b>, <b>Threads</b>, <b>VK</b>, <b>Facebook</b> и ещё 20 сайтов (/sites)"),
+    "bad_host": "😕 Этот сайт пока не поддерживается. Список сайтов: /sites",
     "no_url": "🔗 Пришли ссылку на видео: YouTube, Instagram, TikTok, X, VK, Facebook и другие.",
     "x_no_video": "🐦 В этом посте X не нашлось видео: там только фото, или видео видно только после входа в аккаунт.",
 })
 T["uz"].update({
-    "start": T["uz"]["start"].replace("<b>YouTube</b> yoki <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b>, <b>TikTok</b>, <b>X</b>, <b>VK</b>, <b>Facebook</b> va yana 8 ta sayt"),
-    "bad_host": "😕 Bu sayt hozircha qo'llab-quvvatlanmaydi. YouTube, Instagram, TikTok, X, VK, Facebook, Pinterest, SoundCloud, Twitch, Rutube, OK, Dailymotion, Reddit va Vimeo bilan ishlayman.",
+    "start": T["uz"]["start"].replace("<b>YouTube</b> yoki <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b>, <b>TikTok</b>, <b>X</b>, <b>Threads</b>, <b>VK</b>, <b>Facebook</b> va yana 20 ta sayt (/sites)"),
+    "bad_host": "😕 Bu sayt hozircha qo'llab-quvvatlanmaydi. Saytlar ro\'yxati: /sites",
     "no_url": "🔗 Video havolasini yuboring: YouTube, Instagram, TikTok, X, VK, Facebook va boshqalar.",
     "x_no_video": "🐦 Bu X postida video topilmadi: faqat rasm bor yoki video faqat akkauntga kirgandan keyin ko'rinadi.",
 })
 T["en"].update({
-    "start": T["en"]["start"].replace("<b>YouTube</b> or <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b>, <b>TikTok</b>, <b>X</b>, <b>VK</b>, <b>Facebook</b> and 8 more sites"),
-    "bad_host": "😕 This site is not supported yet. I work with YouTube, Instagram, TikTok, X, VK, Facebook, Pinterest, SoundCloud, Twitch, Rutube, OK, Dailymotion, Reddit and Vimeo.",
+    "start": T["en"]["start"].replace("<b>YouTube</b> or <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b>, <b>TikTok</b>, <b>X</b>, <b>Threads</b>, <b>VK</b>, <b>Facebook</b> and 20 more sites (/sites)"),
+    "bad_host": "😕 This site is not supported yet. Supported sites: /sites",
     "no_url": "🔗 Send a video link: YouTube, Instagram, TikTok, X, VK, Facebook and more.",
     "x_no_video": "🐦 No video in this X post: it has only photos, or the video is visible only when logged in.",
 })
@@ -517,3 +517,10 @@ T["en"].update({
 T["ru"]["new_sites"] = "🆕 Теперь я скачиваю и из X (Twitter), а ещё TikTok, VK, Facebook, Pinterest и других сайтов. Нажми «Повторить» для своей ссылки."
 T["uz"]["new_sites"] = "🆕 Endi X (Twitter), shuningdek TikTok, VK, Facebook, Pinterest va boshqa saytlardan ham yuklayman. Havolangiz uchun «Qayta urinish» ni bosing."
 T["en"]["new_sites"] = "🆕 I can now download from X (Twitter), plus TikTok, VK, Facebook, Pinterest and more. Tap Retry for your link."
+
+T["ru"]["sites"] = ("🌐 <b>Видео и посты (фото, альбомы)</b>\nYouTube, Instagram, TikTok, X, Threads, VK, Facebook, Pinterest, Reddit, Bluesky, Tumblr, Imgur, Snapchat, Twitch, Kick, Rutube, OK, Dailymotion, Vimeo, Bilibili, Streamable, 9GAG, Coub, Rumble.\n\n🎵 <b>Только звук (MP3)</b>\nSoundCloud, Bandcamp, Mixcloud.\n\n"
+                    "Пришли ссылку на конкретное видео или пост. Закрытые и удалённые посты скачать нельзя.")
+T["uz"]["sites"] = ("🌐 <b>Video va postlar (rasm, albom)</b>\nYouTube, Instagram, TikTok, X, Threads, VK, Facebook, Pinterest, Reddit, Bluesky, Tumblr, Imgur, Snapchat, Twitch, Kick, Rutube, OK, Dailymotion, Vimeo, Bilibili, Streamable, 9GAG, Coub, Rumble.\n\n🎵 <b>Faqat ovoz (MP3)</b>\nSoundCloud, Bandcamp, Mixcloud.\n\n"
+                    "Aniq video yoki post havolasini yuboring. Yopiq va o'chirilgan postlarni yuklab bo'lmaydi.")
+T["en"]["sites"] = ("🌐 <b>Videos and posts (photos, albums)</b>\nYouTube, Instagram, TikTok, X, Threads, VK, Facebook, Pinterest, Reddit, Bluesky, Tumblr, Imgur, Snapchat, Twitch, Kick, Rutube, OK, Dailymotion, Vimeo, Bilibili, Streamable, 9GAG, Coub, Rumble.\n\n🎵 <b>Sound only (MP3)</b>\nSoundCloud, Bandcamp, Mixcloud.\n\n"
+                    "Send a link to a specific video or post. Private and deleted posts can't be downloaded.")

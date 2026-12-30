@@ -426,6 +426,8 @@ def handle(u):
     if text.startswith(("/menu", "/help")):
         t_, kb_ = core.menu_page("home", lang)
         return tg("sendMessage", chat_id=chat, text=t_, parse_mode="HTML", reply_markup=kb_)
+    if text.startswith("/sites"):
+        return tg("sendMessage", chat_id=chat, text=T[lang]["sites"], parse_mode="HTML", disable_web_page_preview=True)
     if text.startswith("/group"):
         t_, kb_ = core.menu_page("group", lang)
         return tg("sendMessage", chat_id=chat, text=t_, parse_mode="HTML", reply_markup=kb_)
