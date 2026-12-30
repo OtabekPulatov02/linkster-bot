@@ -18,10 +18,14 @@ TMP = Path(tempfile.gettempdir())
 
 URL_RE = re.compile(r"https?://[^\s<>\"']+", re.I)
 # links typed or pasted without the scheme: instagram.com/reel/…, www.youtube.com/…, youtu.be/…
-BARE_RE = re.compile(r"(?<![\w./@-])((?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com|"
-                     r"instagram\.com|instagr\.am)/[^\s<>\"']+)", re.I)
+BARE_RE = re.compile(r"(?<![\w./@-])((?:www\.|m\.|music\.|mobile\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com|"
+                     r"instagram\.com|instagr\.am|x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com)/[^\s<>\"']+)", re.I)
 ALLOWED = {"youtube.com": "yt", "m.youtube.com": "yt", "music.youtube.com": "yt", "youtu.be": "yt",
-           "youtube-nocookie.com": "yt", "instagram.com": "ig", "instagr.am": "ig"}
+           "youtube-nocookie.com": "yt", "instagram.com": "ig", "instagr.am": "ig",
+           "x.com": "x", "twitter.com": "x", "mobile.twitter.com": "x", "mobile.x.com": "x",
+           "fxtwitter.com": "x", "vxtwitter.com": "x", "fixupx.com": "x", "fixvx.com": "x"}
+SVC = {"ig": "Instagram", "yt": "YouTube", "x": "X"}
+X_STATUS = re.compile(r"/([A-Za-z0-9_]{1,30})/status(?:es)?/(\d{5,25})")
 
 from texts import T  # noqa: E402  (user-facing texts live in texts.py)
 
@@ -80,6 +84,12 @@ def clean_url(text):
     kind = ALLOWED.get(host)
     if kind == "ig" and urlparse(url).path.startswith(("/share/", "/s/share")):
         url = resolve_share(url)
+    if kind == "x":
+        # x.com/<user>/status/<id>[/video/1][?s=19…] -> one canonical form (mirrors like fxtwitter too)
+        m = X_STATUS.search(urlparse(url).path)
+        if not m:
+            return None, "bad_host"
+        url = f"https://x.com/{m.group(1)}/status/{m.group(2)}"
     return (url, kind) if kind else (None, "bad_host")
 
 
@@ -111,6 +121,8 @@ def classify_error(err: str) -> str:
         return "busy"      # the server's disk is full of other people's big files right now: not the link's fault
     if "there is no video in this post" in e:
         return "no_video"
+    if "no video could be found in this tweet" in e:
+        return "x_no_video"
     if any(s in e for s in ("age-restricted", "age restricted", "confirm your age", "inappropriate for some users",
                             "isn't available to everyone", "can't be seen by certain audiences")):
         return "age"
@@ -1350,9 +1362,13 @@ def download_audio(url, outdir, client, kbps):
 def media_key(url, fmt):
     """Cache key of a link: the same reel or video asked again is resent by file_id, with no download at all."""
     import ig
-    if clean_url(url)[1] == "yt":
+    kind = clean_url(url)[1]
+    if kind == "yt":
         v = yt_id(url)
         return f"fid:yt:{v}:{fmt}" if v else None
+    if kind == "x":
+        m = X_STATUS.search(urlparse(url).path)
+        return f"fid:x:{m.group(2)}:{fmt}" if m else None
     if ig.story_target(url):
         return None   # stories change and expire: always fetch
     sc = ig.shortcode(url)
@@ -1603,7 +1619,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         rotate_cookies()   # at most every 6 h; keeps the YouTube login fresh between cron runs
 
     def status(key, kb=None, **kw):
-        kw = {"svc": "Instagram" if kind == "ig" else "YouTube", "m": MAX_DURATION // 60, "n": "?", **kw}
+        kw = {"svc": SVC.get(kind, "YouTube"), "m": MAX_DURATION // 60, "n": "?", **kw}
         d = {"reply_markup": kb} if kb else {}
         tg("editMessageText", chat_id=chat_id, message_id=msg_id, text=tx[key].format(**kw), **d)
 
@@ -1915,7 +1931,7 @@ def run_business_job(bc_id, chat_id, reply_to, url, owner_id, lang, source="busi
     t0 = time.time()
     tx = T.get(lang, T["ru"])
     kind = clean_url(url)[1]
-    svc = "Instagram" if kind == "ig" else "YouTube"
+    svc = SVC.get(kind, "YouTube")
     REPLY.clear(); REPLY["message_id"] = reply_to
     new_job_state()
     BIZ.clear()
@@ -2578,7 +2594,7 @@ def weekly_report():
 # none if they already got the video, none for permanent errors (private post, too long, ...).
 # Not errors: the bot declined by its own rules or the link is not downloadable media. Logged as "job_refused",
 # so they stay out of error statistics, alerts and retry reminders.
-REFUSED = {"too_long", "ig_audio", "ig_profile", "live", "no_video", "no_audio", "story_gone"}
+REFUSED = {"too_long", "ig_audio", "ig_profile", "live", "no_video", "no_audio", "story_gone", "x_no_video"}
 
 RETRYABLE = {"login", "blocked", "fail", "timeout", "tg_timeout", "busy", "ig_hiccup"}
 RETRY_AFTER, RETRY_STALE = 2 * 3600, 24 * 3600

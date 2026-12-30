@@ -2,15 +2,16 @@
 
 T = {
     "ru": {
-        "start": ("👋 <b>Привет!</b>\n\nПришли ссылку на видео из <b>YouTube</b> или <b>Instagram</b> "
+        "start": ("👋 <b>Привет!</b>\n\nПришли ссылку на видео из <b>YouTube</b>, <b>Instagram</b> или <b>X</b> "
                   "(Reels, посты, истории, Shorts), и я пришлю файл в <b>MP4</b> или <b>MP3</b>.\n\n"
                   "Лимит Telegram для ботов — 50 МБ: длинные видео сжимаются по качеству.\n"
                   "Я ничего не храню у себя: файл остаётся только в этом чате — перешли его куда нужно.\n\n"
                   "💡 Добавь меня в группу — буду отвечать видео на ссылки. В любом чате: <code>@linkster_bot ссылка</code>.\n\n"
                   "📢 Новости бота: @linkster_channel · ⭐ Поддержать бота: /support"),
         "choose": "Что скачать?", "mp4": "🎬 MP4 (видео)", "mp3": "🎵 MP3 (звук)",
-        "no_url": "🔗 Пришли ссылку на YouTube или Instagram.",
-        "bad_host": "😕 Поддерживаются только ссылки YouTube и Instagram.",
+        "no_url": "🔗 Пришли ссылку на YouTube, Instagram или X (Twitter).",
+        "bad_host": "😕 Поддерживаются ссылки YouTube, Instagram и X (Twitter).",
+        "x_no_video": "🐦 В этом посте X не нашлось видео. Возможно, там только фото или видео открывается только после входа в аккаунт.",
         "expired": "⌛ Ссылка не найдена, отправь её ещё раз.",
         "queue": "⏳ В очереди…", "checking": "🔎 Проверяю ссылку…", "download": "⬇️ Скачиваю…",
         "retry": "🔁 Пробую другой способ…", "upload": "📤 Отправляю…",
@@ -90,15 +91,16 @@ T = {
         "story_login": "🔐 Истории Instagram пока не скачиваются: Instagram отдаёт их только вошедшим пользователям. Посты и Reels работают как обычно.",
     },
     "uz": {
-        "start": ("👋 <b>Salom!</b>\n\n<b>YouTube</b> yoki <b>Instagram</b> (Reels, post, hikoyalar, Shorts) havolasini yuboring — "
+        "start": ("👋 <b>Salom!</b>\n\n<b>YouTube</b>, <b>Instagram</b> yoki <b>X</b> (Reels, post, hikoyalar, Shorts) havolasini yuboring — "
                   "men uni <b>MP4</b> yoki <b>MP3</b> qilib yuboraman.\n\n"
                   "Telegram botlar uchun limit — 50 MB: uzun videolar sifati pasaytiriladi.\n"
                   "Men hech narsa saqlamayman: fayl faqat shu chatda qoladi — kerakli joyga yuboring.\n\n"
                   "💡 Meni guruhga qo'shing — havolalarga video bilan javob beraman. Istalgan chatda: <code>@linkster_bot havola</code>.\n\n"
                   "📢 Bot yangiliklari: @linkster_channel · ⭐ Qo'llab-quvvatlash: /support"),
         "choose": "Nimani yuklab olay?", "mp4": "🎬 MP4 (video)", "mp3": "🎵 MP3 (ovoz)",
-        "no_url": "🔗 YouTube yoki Instagram havolasini yuboring.",
-        "bad_host": "😕 Faqat YouTube va Instagram havolalari qo'llab-quvvatlanadi.",
+        "no_url": "🔗 YouTube, Instagram yoki X (Twitter) havolasini yuboring.",
+        "bad_host": "😕 YouTube, Instagram va X (Twitter) havolalari qo'llab-quvvatlanadi.",
+        "x_no_video": "🐦 Bu X postida video topilmadi. Ehtimol, faqat rasm bor yoki video faqat akkauntga kirgandan keyin ochiladi.",
         "expired": "⌛ Havola topilmadi, qayta yuboring.",
         "queue": "⏳ Navbatda…", "checking": "🔎 Havola tekshirilmoqda…", "download": "⬇️ Yuklanmoqda…",
         "retry": "🔁 Boshqa usulni sinayapman…", "upload": "📤 Yuborilmoqda…",
@@ -491,3 +493,23 @@ T["uz"].update({"song_offer": "🎵 Rilsda «{song}» qo'shig'ining bir qismi bo
                 "song_none": "😕 Bu qo'shiqni to'liq topa olmadim. Nomi bo'yicha qidirib ko'ring: «{song}»."})
 T["en"].update({"song_offer": "🎵 The reel has only a clip of «{song}». Get the full song?", "song_btn": "🎵 Full song",
                 "song_none": "😕 Couldn't find the full song. Try searching for «{song}»."})
+
+# X (Twitter) support (Dec 2026)
+T["ru"].update({
+    "start": T["ru"]["start"].replace("<b>YouTube</b> или <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b> или <b>X</b>"),
+    "bad_host": "😕 Только ссылки YouTube, Instagram и X (Twitter).",
+    "no_url": "🔗 Пришли ссылку на YouTube, Instagram или X (Twitter).",
+    "x_no_video": "🐦 В этом посте X не нашлось видео: там только фото, или видео видно только после входа в аккаунт.",
+})
+T["uz"].update({
+    "start": T["uz"]["start"].replace("<b>YouTube</b> yoki <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b> yoki <b>X</b>"),
+    "bad_host": "😕 Faqat YouTube, Instagram va X (Twitter) havolalari.",
+    "no_url": "🔗 YouTube, Instagram yoki X (Twitter) havolasini yuboring.",
+    "x_no_video": "🐦 Bu X postida video topilmadi: faqat rasm bor yoki video faqat akkauntga kirgandan keyin ko'rinadi.",
+})
+T["en"].update({
+    "start": T["en"]["start"].replace("<b>YouTube</b> or <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b> or <b>X</b>"),
+    "bad_host": "😕 Only YouTube, Instagram and X (Twitter) links.",
+    "no_url": "🔗 Send a YouTube, Instagram or X (Twitter) link.",
+    "x_no_video": "🐦 No video in this X post: it has only photos, or the video is visible only when logged in.",
+})
