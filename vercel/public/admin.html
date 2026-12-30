@@ -210,7 +210,7 @@ let key=localStorage.getItem('lk_admin')||'', days=+(localStorage.getItem('lk_da
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const N=n=>(n||0).toLocaleString('ru-RU');
 const MB=b=>b>=1e9?(b/1e9).toFixed(1)+' ГБ':b>=1e6?(b/1e6).toFixed(1)+' МБ':b>=1e3?Math.round(b/1e3)+' КБ':(b||0)+' Б';
-const PL={yt:'YouTube',ig:'Instagram',x:'X'},SRC={bot:'Бот',miniapp:'Mini App',business:'Business',group:'Группы',inline:'Инлайн'},LG={ru:'Русский',uz:'O‘zbek',en:'English'},FL={ru:'🇷🇺',uz:'🇺🇿',en:'🇬🇧'};
+const PL={yt:'YouTube',ig:'Instagram',x:'X',tt:'TikTok',fb:'Facebook',vk:'VK',pin:'Pinterest',sc:'SoundCloud',tw:'Twitch',rt:'Rutube',ok:'OK',dm:'Dailymotion',rd:'Reddit',vm:'Vimeo'},SRC={bot:'Бот',miniapp:'Mini App',business:'Business',group:'Группы',inline:'Инлайн'},LG={ru:'Русский',uz:'O‘zbek',en:'English'},FL={ru:'🇷🇺',uz:'🇺🇿',en:'🇬🇧'};
 const ERR={tg_timeout:'Telegram не принял',no_video:'Только фото',story_gone:'История исчезла',ig_profile:'Ссылка на профиль',ig_audio:'Ссылка на звук',story_login:'Истории: нет сессии IG',age:'18+',geo:'Закрыто для региона',login:'Вход / бот-защита',private:'Недоступно',blocked:'Блокировка IP',fail:'Прочая ошибка',timeout:'Таймаут',too_big:'Слишком большое',too_long:'Длиннее 30 мин',live:'Прямой эфир',busy:'Сервер занят',ig_hiccup:'Сбой Instagram',lost:'Задача потерялась'};
 const dt=v=>v?new Date(v).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
 const tm=v=>v?new Date(v).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';

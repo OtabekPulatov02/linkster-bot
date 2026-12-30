@@ -18,13 +18,27 @@ TMP = Path(tempfile.gettempdir())
 
 URL_RE = re.compile(r"https?://[^\s<>\"']+", re.I)
 # links typed or pasted without the scheme: instagram.com/reel/…, www.youtube.com/…, youtu.be/…
-BARE_RE = re.compile(r"(?<![\w./@-])((?:www\.|m\.|music\.|mobile\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com|"
-                     r"instagram\.com|instagr\.am|x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com)/[^\s<>\"']+)", re.I)
+BARE_RE = re.compile(r"(?<![\w./@-])((?:www\.|m\.|music\.|mobile\.|vm\.|vt\.|web\.|ru\.|clips\.|on\.|old\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com|"
+                     r"instagram\.com|instagr\.am|x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|tiktok\.com|"
+                     r"facebook\.com|fb\.watch|vk\.com|vkvideo\.ru|pinterest\.com|pin\.it|soundcloud\.com|twitch\.tv|"
+                     r"rutube\.ru|ok\.ru|dailymotion\.com|dai\.ly|reddit\.com|redd\.it|vimeo\.com)/[^\s<>\"']+)", re.I)
 ALLOWED = {"youtube.com": "yt", "m.youtube.com": "yt", "music.youtube.com": "yt", "youtu.be": "yt",
            "youtube-nocookie.com": "yt", "instagram.com": "ig", "instagr.am": "ig",
            "x.com": "x", "twitter.com": "x", "mobile.twitter.com": "x", "mobile.x.com": "x",
-           "fxtwitter.com": "x", "vxtwitter.com": "x", "fixupx.com": "x", "fixvx.com": "x"}
-SVC = {"ig": "Instagram", "yt": "YouTube", "x": "X"}
+           "fxtwitter.com": "x", "vxtwitter.com": "x", "fixupx.com": "x", "fixvx.com": "x",
+           "tiktok.com": "tt", "vm.tiktok.com": "tt", "vt.tiktok.com": "tt", "m.tiktok.com": "tt",
+           "facebook.com": "fb", "m.facebook.com": "fb", "web.facebook.com": "fb", "fb.watch": "fb", "fb.com": "fb",
+           "vk.com": "vk", "m.vk.com": "vk", "vk.ru": "vk", "vkvideo.ru": "vk", "m.vkvideo.ru": "vk",
+           "pinterest.com": "pin", "pin.it": "pin",
+           "soundcloud.com": "sc", "m.soundcloud.com": "sc", "on.soundcloud.com": "sc",
+           "clips.twitch.tv": "tw", "twitch.tv": "tw", "m.twitch.tv": "tw",
+           "rutube.ru": "rt", "ok.ru": "ok", "m.ok.ru": "ok", "dailymotion.com": "dm", "dai.ly": "dm",
+           "reddit.com": "rd", "old.reddit.com": "rd", "redd.it": "rd", "v.redd.it": "rd",
+           "vimeo.com": "vm", "player.vimeo.com": "vm"}
+SVC = {"ig": "Instagram", "yt": "YouTube", "x": "X", "tt": "TikTok", "fb": "Facebook", "vk": "VK", "pin": "Pinterest",
+       "sc": "SoundCloud", "tw": "Twitch", "rt": "Rutube", "ok": "OK", "dm": "Dailymotion", "rd": "Reddit", "vm": "Vimeo"}
+AUDIO_ONLY = {"sc"}          # these send MP3 whatever was asked
+TRACKING = re.compile(r"^(utm_\w+|s|si|igsh|igshid|_r|_t|is_from_webapp|sender_device|sender_web_id|share_\w+|mibextid|rdid|fbclid|ref|refsrc|feature|lang)$")
 X_STATUS = re.compile(r"/([A-Za-z0-9_]{1,30})/status(?:es)?/(\d{5,25})")
 
 from texts import T  # noqa: E402  (user-facing texts live in texts.py)
@@ -82,6 +96,13 @@ def clean_url(text):
     host = (urlparse(url).hostname or "").lower()
     host = host[4:] if host.startswith("www.") else host
     kind = ALLOWED.get(host)
+    if not kind:   # country / sub-domains: ru.pinterest.com, pinterest.co.uk, de.vk.com…
+        parts = host.split(".")
+        for i in range(1, len(parts) - 1):
+            kind = ALLOWED.get(".".join(parts[i:]))
+            if kind: break
+        if not kind and "pinterest." in host:
+            kind = "pin"
     if kind == "ig" and urlparse(url).path.startswith(("/share/", "/s/share")):
         url = resolve_share(url)
     if kind == "x":
@@ -90,6 +111,12 @@ def clean_url(text):
         if not m:
             return None, "bad_host"
         url = f"https://x.com/{m.group(1)}/status/{m.group(2)}"
+    elif kind and kind not in ("ig", "yt"):
+        # drop share/tracking parameters so the same video maps to one cache entry
+        from urllib.parse import parse_qsl, urlencode, urlunparse
+        pu = urlparse(url)
+        q = [(k, v) for k, v in parse_qsl(pu.query, keep_blank_values=True) if not TRACKING.match(k)]
+        url = urlunparse(pu._replace(query=urlencode(q), fragment=""))
     return (url, kind) if kind else (None, "bad_host")
 
 
@@ -123,6 +150,8 @@ def classify_error(err: str) -> str:
         return "no_video"
     if "no video could be found in this tweet" in e:
         return "x_no_video"
+    if "ip address is blocked" in e:
+        return "blocked"
     if any(s in e for s in ("age-restricted", "age restricted", "confirm your age", "inappropriate for some users",
                             "isn't available to everyone", "can't be seen by certain audiences")):
         return "age"
@@ -1369,6 +1398,8 @@ def media_key(url, fmt):
     if kind == "x":
         m = X_STATUS.search(urlparse(url).path)
         return f"fid:x:{m.group(2)}:{fmt}" if m else None
+    if kind and kind != "ig":
+        return f"fid:{kind}:{hashlib.sha1(url.encode()).hexdigest()[:20]}:{fmt}"
     if ig.story_target(url):
         return None   # stories change and expire: always fetch
     sc = ig.shortcode(url)
@@ -1615,6 +1646,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         REPLY["message_id"] = reply_to
     tx = T[lang]
     kind = clean_url(url)[1]
+    if kind in AUDIO_ONLY:
+        fmt = "mp3"
     if kind == "yt":
         rotate_cookies()   # at most every 6 h; keeps the YouTube login fresh between cron runs
 
@@ -2409,7 +2442,7 @@ def outbox_queue():
         lang = it.get("lang") if it.get("lang") in T else "ru"
         kb = {"inline_keyboard": [[{"text": T[lang]["again_btn"],
                                     "callback_data": f"rt:{link_put(it['url'], lang)}:{it.get('fmt', 'mp4')}"}]]}
-        r = tg("sendMessage", chat_id=it["chat_id"], text=T[lang]["fixed_retry"], reply_markup=kb,
+        r = tg("sendMessage", chat_id=it["chat_id"], text=T[lang].get(it.get("text") or "fixed_retry", T[lang]["fixed_retry"]), reply_markup=kb,
                reply_to_message_id=it.get("reply_to"), allow_sending_without_reply=True)
         log("retry_offer", it["chat_id"], lang=lang, detail="sent" if r.get("ok") else str(r)[:200])
     return len(items)

@@ -496,20 +496,24 @@ T["en"].update({"song_offer": "🎵 The reel has only a clip of «{song}». Get 
 
 # X (Twitter) support (Dec 2026)
 T["ru"].update({
-    "start": T["ru"]["start"].replace("<b>YouTube</b> или <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b> или <b>X</b>"),
-    "bad_host": "😕 Только ссылки YouTube, Instagram и X (Twitter).",
-    "no_url": "🔗 Пришли ссылку на YouTube, Instagram или X (Twitter).",
+    "start": T["ru"]["start"].replace("<b>YouTube</b> или <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b>, <b>TikTok</b>, <b>X</b>, <b>VK</b>, <b>Facebook</b> и ещё 8 сайтов"),
+    "bad_host": "😕 Этот сайт пока не поддерживается. Работаю с YouTube, Instagram, TikTok, X, VK, Facebook, Pinterest, SoundCloud, Twitch, Rutube, OK, Dailymotion, Reddit и Vimeo.",
+    "no_url": "🔗 Пришли ссылку на видео: YouTube, Instagram, TikTok, X, VK, Facebook и другие.",
     "x_no_video": "🐦 В этом посте X не нашлось видео: там только фото, или видео видно только после входа в аккаунт.",
 })
 T["uz"].update({
-    "start": T["uz"]["start"].replace("<b>YouTube</b> yoki <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b> yoki <b>X</b>"),
-    "bad_host": "😕 Faqat YouTube, Instagram va X (Twitter) havolalari.",
-    "no_url": "🔗 YouTube, Instagram yoki X (Twitter) havolasini yuboring.",
+    "start": T["uz"]["start"].replace("<b>YouTube</b> yoki <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b>, <b>TikTok</b>, <b>X</b>, <b>VK</b>, <b>Facebook</b> va yana 8 ta sayt"),
+    "bad_host": "😕 Bu sayt hozircha qo'llab-quvvatlanmaydi. YouTube, Instagram, TikTok, X, VK, Facebook, Pinterest, SoundCloud, Twitch, Rutube, OK, Dailymotion, Reddit va Vimeo bilan ishlayman.",
+    "no_url": "🔗 Video havolasini yuboring: YouTube, Instagram, TikTok, X, VK, Facebook va boshqalar.",
     "x_no_video": "🐦 Bu X postida video topilmadi: faqat rasm bor yoki video faqat akkauntga kirgandan keyin ko'rinadi.",
 })
 T["en"].update({
-    "start": T["en"]["start"].replace("<b>YouTube</b> or <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b> or <b>X</b>"),
-    "bad_host": "😕 Only YouTube, Instagram and X (Twitter) links.",
-    "no_url": "🔗 Send a YouTube, Instagram or X (Twitter) link.",
+    "start": T["en"]["start"].replace("<b>YouTube</b> or <b>Instagram</b>", "<b>YouTube</b>, <b>Instagram</b>, <b>TikTok</b>, <b>X</b>, <b>VK</b>, <b>Facebook</b> and 8 more sites"),
+    "bad_host": "😕 This site is not supported yet. I work with YouTube, Instagram, TikTok, X, VK, Facebook, Pinterest, SoundCloud, Twitch, Rutube, OK, Dailymotion, Reddit and Vimeo.",
+    "no_url": "🔗 Send a video link: YouTube, Instagram, TikTok, X, VK, Facebook and more.",
     "x_no_video": "🐦 No video in this X post: it has only photos, or the video is visible only when logged in.",
 })
+
+T["ru"]["new_sites"] = "🆕 Теперь я скачиваю и из X (Twitter), а ещё TikTok, VK, Facebook, Pinterest и других сайтов. Нажми «Повторить» для своей ссылки."
+T["uz"]["new_sites"] = "🆕 Endi X (Twitter), shuningdek TikTok, VK, Facebook, Pinterest va boshqa saytlardan ham yuklayman. Havolangiz uchun «Qayta urinish» ni bosing."
+T["en"]["new_sites"] = "🆕 I can now download from X (Twitter), plus TikTok, VK, Facebook, Pinterest and more. Tap Retry for your link."
