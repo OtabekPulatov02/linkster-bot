@@ -1,0 +1,8 @@
+{
+  "regions": ["fra1"],
+  "functions": {
+    "api/worker.py": {"maxDuration": 300, "memory": 2048, "includeFiles": "{core.py,ai.py,brain.py,files.py,video.py,fonts/**}"},
+    "api/webhook.py": {"maxDuration": 30, "includeFiles": "{core.py}", "excludeFiles": "{**/imageio_ffmpeg/**,**/PIL/**,**/fpdf/**}"},
+    "api/setup.py": {"maxDuration": 30, "includeFiles": "{core.py,ai.py}", "excludeFiles": "{**/imageio_ffmpeg/**}"}
+  }
+}
