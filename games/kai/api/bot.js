@@ -2,7 +2,7 @@
 // The token lives only in the Vercel env KAI_BOT_TOKEN; Telegram must send our secret header.
 import crypto from 'node:crypto';
 
-const TOKEN = process.env.KAI_BOT_TOKEN || '';
+const TOKEN = (process.env.KAI_BOT_TOKEN || '').trim().replace(/^['"]|['"]$/g, '').replace(/^bot/, '');
 const APP = 'https://kai-24-worlds.vercel.app';
 const SECRET = crypto.createHash('sha256').update('kai-webhook:' + TOKEN).digest('hex').slice(0, 40);
 const MISSIONS = ['c1m1', 'c1m2', 'c1m3', 'c2m1', 'c2m2', 'c2m3', 'c3m1', 'c3m2', 'c3m3'];
@@ -58,6 +58,7 @@ async function setup() {
   }
   out.menu = (await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: TX.en.menu, web_app: { url: APP + '/' } } })).ok;
   const me = await tg('getMe'); out.username = me.result?.username; out.ok = !!me.ok;
+  if (!me.ok) { out.error = me.description || 'no answer'; out.shape = /^\d{6,12}:[\w-]{30,}$/.test(TOKEN) ? 'looks like a token' : `unexpected format (length ${TOKEN.length})`; }
   return out;
 }
 
