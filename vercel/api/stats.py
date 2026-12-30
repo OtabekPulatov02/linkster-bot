@@ -49,6 +49,8 @@ class handler(BaseHTTPRequestHandler):
         self._send(200, r.content)
 
     def do_GET(self):
+        if "warm=1" in (self.path or ""):      # warm-up ping: no data, no auth
+            self.send_response(204); self.end_headers(); return
         import guard
         self._guard = guard
         q = parse_qs(urlparse(self.path).query)
@@ -76,32 +78,37 @@ class handler(BaseHTTPRequestHandler):
                 return self._send(403, b'{"error":"denied"}')
             data = {"users": ru.json()}
             return self._send(200, json.dumps(anon(data), ensure_ascii=False).encode())
-        try:
-            r = requests.post(f"{SB()}/rest/v1/rpc/linkster_stats", timeout=15, headers=HDR(),
-                              json={"p_key": key, "p_days": days})
-        except Exception:
-            return self._send(502, b'{"error":"upstream"}')
-        if r.status_code != 200:
-            return self._send(403, b'{"error":"denied"}')
-        data = r.json()
-        try:
-            rr = requests.post(f"{SB()}/rest/v1/rpc/linkster_refs", timeout=10, headers=HDR(), json={"p_key": key})
-            data["refs"] = rr.json() if rr.status_code == 200 else []
-        except Exception:
-            data["refs"] = []
-        try:
-            rt = requests.post(f"{SB()}/rest/v1/rpc/linkster_ratings_list", timeout=10, headers=HDR(),
-                               json={"p_key": key, "p_limit": 500})
-            rl = rt.json() if rt.status_code == 200 else []
-            data["ratings_sum"] = {"n": len(rl), "avg": round(sum(int(r.get("stars") or 0) for r in rl) / len(rl), 2) if rl else None,
-                                   "last": rl[0]["ts"] if rl else None}
-        except Exception:
-            data["ratings_sum"] = {"n": 0, "avg": None}
-        data["ratings"] = []
-        try:
-            ru = requests.post(f"{SB()}/rest/v1/rpc/linkster_users_list", timeout=15, headers=HDR(), json={"p_key": key})
-            data["users"] = ru.json() if ru.status_code == 200 else []
-        except Exception:
-            data["users"] = []
+        # every query in parallel over one keep-alive session (they used to run one after another)
+        from concurrent.futures import ThreadPoolExecutor
+        S = requests.Session()
+        def rpc(fn, body, t=15):
+            return S.post(f"{SB()}/rest/v1/rpc/{fn}", timeout=t, headers=HDR(), json={"p_key": key, **body})
+        with ThreadPoolExecutor(4) as ex:
+            f_st = ex.submit(rpc, "linkster_stats", {"p_days": days})
+            f_rf = ex.submit(rpc, "linkster_refs", {}, 10)
+            f_rt = ex.submit(rpc, "linkster_ratings_list", {"p_limit": 500}, 10)
+            f_us = ex.submit(rpc, "linkster_users_list", {})
+            try:
+                r = f_st.result()
+            except Exception:
+                return self._send(502, b'{"error":"upstream"}')
+            if r.status_code != 200:
+                return self._send(403, b'{"error":"denied"}')
+            data = r.json()
+            try:
+                rr = f_rf.result(); data["refs"] = rr.json() if rr.status_code == 200 else []
+            except Exception:
+                data["refs"] = []
+            try:
+                rt = f_rt.result(); rl = rt.json() if rt.status_code == 200 else []
+                data["ratings_sum"] = {"n": len(rl), "avg": round(sum(int(r.get("stars") or 0) for r in rl) / len(rl), 2) if rl else None,
+                                       "last": rl[0]["ts"] if rl else None}
+            except Exception:
+                data["ratings_sum"] = {"n": 0, "avg": None}
+            data["ratings"] = []
+            try:
+                ru = f_us.result(); data["users"] = ru.json() if ru.status_code == 200 else []
+            except Exception:
+                data["users"] = []
         data.pop("unnamed", None)
         self._send(200, json.dumps(anon(data), ensure_ascii=False).encode())

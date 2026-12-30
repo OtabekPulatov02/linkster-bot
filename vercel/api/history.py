@@ -20,6 +20,8 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_GET(self):
+        if "warm=1" in (self.path or ""):      # warm-up ping: no data, no auth
+            self.send_response(204); self.end_headers(); return
         q = parse_qs(urlparse(self.path).query)
         g = lambda k: (q.get(k) or [""])[0].strip() or None
         import guard
