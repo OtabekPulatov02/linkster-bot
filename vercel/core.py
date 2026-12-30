@@ -1440,6 +1440,7 @@ SONG_TRY = {}
 
 
 def recognize_song(path, who=None):
+    SONG_TRY["why"] = "?"
     r = _recognize(path)
     try:      # every attempt leaves a trace, so "it didn't offer anything" can always be explained
         res = f"hit: {r.get('artist', '')} — {r['title']}" if r else f"none: {SONG_TRY.get('why', '?')}"
