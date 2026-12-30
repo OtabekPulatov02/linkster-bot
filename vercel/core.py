@@ -1436,7 +1436,20 @@ def all_urls(text, limit=5):
     return out
 
 
-def recognize_song(path):
+SONG_TRY = {}
+
+
+def recognize_song(path, who=None):
+    r = _recognize(path)
+    try:      # every attempt leaves a trace, so "it didn't offer anything" can always be explained
+        res = f"hit: {r.get('artist', '')} — {r['title']}" if r else f"none: {SONG_TRY.get('why', '?')}"
+        log("song_try", None, detail=f"{ucode(who) if who else '-'} {res}"[:300])
+    except Exception:
+        pass
+    return r
+
+
+def _recognize(path):
     """Shazam the sound of a file (12 s from the start): {'title', 'artist'} or None. Works on MP3 and MP4.
     The audio fingerprint is made here; only the fingerprint is sent, never the file."""
     try:
@@ -1444,6 +1457,7 @@ def recognize_song(path):
         from shazamio_core import Recognizer, SearchParams
     except Exception as e:
         print("[song] no recognizer:", repr(e), flush=True)
+        SONG_TRY["why"] = "no recognizer " + repr(e)[:120]
         return None
 
     async def make():
@@ -1453,6 +1467,7 @@ def recognize_song(path):
         sig = asyncio.run(make())
     except Exception as e:
         print("[song] signature failed:", repr(e)[:200], flush=True)
+        SONG_TRY["why"] = "signature " + repr(e)[:150]
         return None
     body = {"timezone": sig.timezone, "signature": {"uri": sig.signature.uri, "samplems": sig.signature.samples},
             "timestamp": sig.timestamp, "context": {}, "geolocation": {}}
@@ -1465,9 +1480,14 @@ def recognize_song(path):
             r = requests.post(url, json=body, headers=hdr, timeout=10, proxies={"http": px, "https": px} if px else None)
             if r.status_code == 200:
                 t = (r.json() or {}).get("track") or {}
-                return {"title": t["title"].strip(), "artist": (t.get("subtitle") or "").strip()} if t.get("title") else None
+                if t.get("title"):
+                    return {"title": t["title"].strip(), "artist": (t.get("subtitle") or "").strip()}
+                SONG_TRY["why"] = "no match"
+                return None
+            SONG_TRY["why"] = f"http {r.status_code}"
         except Exception as e:
             print("[song] request failed:", repr(e)[:150], flush=True)
+            SONG_TRY["why"] = "request " + repr(e)[:120]
     return None
 
 
@@ -1485,7 +1505,7 @@ def remember_music(url, fmt, mu):
         pass
 
 
-def song_from_telegram(hit, fmt):
+def song_from_telegram(hit, fmt, who=None):
     """A cached link has no local file: fetch its audio/video back from Telegram (free, up to 20 MB) and
     listen to it. Returns music or None."""
     it = (hit.get("items") or [{}])[0]
@@ -1502,7 +1522,7 @@ def song_from_telegram(hit, fmt):
             with open(p, "wb") as out:
                 for ch in r.iter_content(1 << 16):
                     out.write(ch)
-        return recognize_song(p)
+        return recognize_song(p, who)
     except Exception as e:
         print("[song] telegram fetch failed:", redact(repr(e))[:150], flush=True)
         return None
@@ -1719,7 +1739,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
                         title=(mu.get("title") or res.get("owner") or "Instagram")[:64], performer=(mu.get("artist") or "")[:64])
             finish(r, out.stat().st_size, "ig direct", cap, head)
             if source == "bot":   # reels carry a clip of a song: offer the whole track
-                found = mu if mu.get("title") else recognize_song(out)
+                found = mu if mu.get("title") else recognize_song(out, chat_id)
                 remember_music(url, fmt, found)
                 offer_song(chat_id, lang, found, "ig tag" if mu.get("title") else "ig sound")
             return True
@@ -1784,7 +1804,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
                 if source == "bot":
                     mu = hit.get("music")
                     if mu is None:                 # cached before songs were recognised: listen once, remember
-                        mu = song_from_telegram(hit, fmt)
+                        mu = song_from_telegram(hit, fmt, chat_id)
                         remember_music(url, fmt, mu)
                     h0 = (hit.get("head") or "").lower()
                     if mu and not (kind == "yt" and mu["title"].lower() in h0 and fmt == "mp3"):
@@ -1855,7 +1875,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         if source == "bot" and dur and dur <= 240:
             # a short clip (Shorts, a TikTok re-upload...) with a song behind it: YouTube's own tag, else listen
             mu = ({"title": info["track"], "artist": info.get("artist") or info.get("creator") or ""}
-                  if info.get("track") else recognize_song(path))
+                  if info.get("track") else recognize_song(path, chat_id))
             is_song = bool(mu) and dur >= 90 and mu["title"].lower() in title.lower()   # this IS the song
             remember_music(url, fmt, None if is_song else mu)
             if mu and not is_song:
