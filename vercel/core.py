@@ -350,10 +350,20 @@ def shrink_video(src: Path, out: Path, limit=MAX_BYTES, budget=150):
     v_kbps = total_kbps - 96
     if v_kbps < 250:          # would be unwatchable
         raise JobError("too_big", detail=f"shrink: {dur:.0f}s needs {v_kbps} kbps")
-    cmd = [ffmpeg(), "-y", "-i", str(src), "-vf", "scale='min(720,iw)':-2", "-c:v", "libx264",
-           "-preset", "veryfast", "-b:v", f"{v_kbps}k", "-maxrate", f"{int(v_kbps * 1.3)}k",
+    # our 2 vCPUs encode roughly 1.5-3x real time at 720p: a long video can't finish inside the function's
+    # time limit, so lower the resolution and use the fastest preset as length grows, and give up early
+    # (with a clear "too big") instead of burning the whole budget
+    if dur > budget * 2.2:
+        raise JobError("too_big", detail=f"shrink: {dur:.0f}s is too long to re-encode in {budget:.0f}s")
+    height, preset = (720, "veryfast") if dur <= 90 else (540, "superfast") if dur <= 240 else (480, "ultrafast")
+    cmd = [ffmpeg(), "-y", "-i", str(src), "-vf", f"scale=-2:'min({height},ih)'", "-c:v", "libx264",
+           "-preset", preset, "-threads", "0", "-b:v", f"{v_kbps}k", "-maxrate", f"{int(v_kbps * 1.3)}k",
            "-bufsize", f"{v_kbps * 2}k", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(out)]
-    r = subprocess.run(cmd, capture_output=True, timeout=budget)
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=budget)
+    except subprocess.TimeoutExpired:
+        out.unlink(missing_ok=True)
+        raise JobError("too_big", detail=f"shrink: {dur:.0f}s did not finish in {budget:.0f}s")
     if r.returncode != 0 or not out.exists() or out.stat().st_size > limit:
         raise JobError("too_big", detail=f"shrink failed: {r.stderr[-200:].decode(errors='ignore')}")
     return out
@@ -1546,6 +1556,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             p = work / f"ig_{n:02d}.{ext}"
             try:
                 if it["type"] == "video":
+                    it = ig.pick_fitting(it, int(MAX_BYTES * 0.97), proxy())
                     n_bytes = ig.download(it, p, 300 * 1024 * 1024, proxy())
                     if n_bytes > MAX_BYTES:   # long reel: squeeze it under the bot limit instead of failing
                         p = shrink_video(p, work / f"ig_{n:02d}_s.mp4",
@@ -1648,7 +1659,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             status(e.key, kb=fail_kb(e.key), **e.kw)
             fail_log(e.key, e.detail)
     except Exception as e:  # noqa
-        k = classify_error(str(e))
+        # a crash of ours (timeout, bad file, bug) is never "the video is private": say "try again" instead
+        k = "timeout" if isinstance(e, subprocess.TimeoutExpired) else "fail"
         status(k, kb=fail_kb(k))
         fail_log(k, f"unexpected: {repr(e)[:500]}")
     finally:
@@ -2138,6 +2150,26 @@ def rate_ask(uid, lang="ru"):
         {"text": "⭐" * k, "callback_data": f"rate:{k}"} for k in (4, 5)]]})
 
 
+def outbox_queue():
+    """kv outbox = JSON list of {chat_id, url, fmt, lang, reply_to}: after a fix, offer those users a Retry
+    button under their original link. Sent by the watchdog, at most 30 per run."""
+    try:
+        items = json.loads((kv_get("outbox") or {}).get("v") or "[]")
+    except Exception:
+        items = []
+    if not items:
+        return 0
+    kv_set("outbox", "[]")
+    for it in items[:30]:
+        lang = it.get("lang") if it.get("lang") in T else "ru"
+        kb = {"inline_keyboard": [[{"text": T[lang]["again_btn"],
+                                    "callback_data": f"rt:{link_put(it['url'], lang)}:{it.get('fmt', 'mp4')}"}]]}
+        r = tg("sendMessage", chat_id=it["chat_id"], text=T[lang]["fixed_retry"], reply_markup=kb,
+               reply_to_message_id=it.get("reply_to"), allow_sending_without_reply=True)
+        log("retry_offer", it["chat_id"], lang=lang, detail="sent" if r.get("ok") else str(r)[:200])
+    return len(items)
+
+
 def rate_ask_queue():
     """Owner-requested re-rating prompts (kv rate_ask = "id,id"), sent by the watchdog. A new rating replaces
     the user's old one in the averages."""
@@ -2204,7 +2236,7 @@ def run_watchdog():
     if int(st.get("lost1h") or 0) >= 3:
         alert_admin("lost_spike", f"🚨 За час потеряно задач: {st.get('lost1h')} — воркер падает или упирается в лимит времени.",
                     every=2 * 3600)
-    for check in (problems_digest, webhook_check, health_due, rate_ask_queue, feature_push_queue, profile_sync):
+    for check in (problems_digest, webhook_check, health_due, rate_ask_queue, feature_push_queue, profile_sync, outbox_queue):
         try:
             out[check.__name__] = check()
         except Exception as e:

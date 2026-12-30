@@ -478,3 +478,8 @@ _MENU = {
 }
 for _l, _d in _MENU.items():
     T[_l].update(_d)
+
+# sent when the owner fixed the cause of someone's failed download
+T["ru"]["fixed_retry"] = "🛠 Мы исправили ошибку с этим видео. Нажми «Повторить»."
+T["uz"]["fixed_retry"] = "🛠 Bu video bilan bog'liq xatoni tuzatdik. «Qayta urinish» ni bosing."
+T["en"]["fixed_retry"] = "🛠 We fixed the problem with this video. Tap Retry."

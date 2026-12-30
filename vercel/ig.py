@@ -139,8 +139,12 @@ def _items_from_product(p):
         v = _best(m.get("video_versions"))
         img = _best((m.get("image_versions2") or {}).get("candidates"))
         if v:
+            # every quality Instagram offers, best first: a long reel can then be sent in a version that
+            # already fits the bot's 50 MB limit instead of being re-encoded (slow) on our server
+            alts = sorted({c["url"]: c for c in (m.get("video_versions") or []) if c.get("url")}.values(),
+                          key=lambda c: -(c.get("width") or 0))
             return {"type": "video", "url": v["url"], "w": v.get("width"), "h": v.get("height"),
-                    "thumb": img and img["url"]}
+                    "thumb": img and img["url"], "alts": [{"url": c["url"], "w": c.get("width"), "h": c.get("height")} for c in alts]}
         if img:
             return {"type": "photo", "url": img["url"], "w": img.get("width"), "h": img.get("height")}
         return None
@@ -389,6 +393,31 @@ def media_host_ok(u):
         return p.scheme == "https" and any(h == d or h.endswith("." + d) for d in MEDIA_HOSTS)
     except Exception:
         return False
+
+
+def remote_size(u, proxy=None):
+    """Content-Length of a CDN file (HEAD, direct first), or None."""
+    for px in ([None, proxy] if proxy else [None]):
+        try:
+            r = requests.head(u, timeout=10, allow_redirects=True, proxies={"http": px, "https": px} if px else None,
+                              headers={"User-Agent": UA, "Referer": "https://www.instagram.com/"})
+            if r.ok and r.headers.get("Content-Length"):
+                return int(r.headers["Content-Length"])
+        except Exception:
+            pass
+    return None
+
+
+def pick_fitting(item, limit, proxy=None):
+    """Largest offered quality that fits `limit` bytes; the item itself if nothing is known."""
+    alts = [a for a in (item.get("alts") or []) if media_host_ok(a["url"])]
+    if len(alts) < 2:
+        return item
+    for a in alts:
+        n = remote_size(a["url"], proxy)
+        if n is not None and n <= limit:
+            return {**item, **a}
+    return {**item, **alts[-1]}        # nothing fits: the smallest one, then the shrink step
 
 
 def download(item, path, max_bytes, proxy=None):
