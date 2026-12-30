@@ -292,9 +292,8 @@ def handle(u):
                 core.kv_set(f"await_fb:{uid}", "1")
             if core.admin_id():
                 f = cq.get("from") or {}
-                name = " ".join(x for x in (f.get("first_name"), f.get("last_name")) if x) or "без имени"
-                nick = f" @{f['username']}" if f.get("username") else ""
-                tg("sendMessage", chat_id=core.admin_id(), text=f"{'⭐' * k} оценка от {name}{nick} (id {uid})")
+                name, nick = core.ucode(uid), ""
+                tg("sendMessage", chat_id=core.admin_id(), text=f"{'⭐' * k} оценка от {name}")
             return
         if data == "promo:off":
             core.promo_opt(cq["from"]["id"], off=True)
@@ -355,8 +354,7 @@ def handle(u):
         tg("sendMessage", chat_id=chat, text=T[lang]["sup_thanks"])
         if core.admin_id():
             fu = m["from"]
-            tg("sendMessage", chat_id=core.admin_id(), text=f"⭐ Донат {stars} звёзд от {fu.get('first_name', '')} "
-               f"@{fu.get('username') or '—'} (id {fu['id']})")
+            tg("sendMessage", chat_id=core.admin_id(), text=f"⭐ Донат {stars} звёзд от {core.ucode(fu['id'])}")
         return
     text = m.get("text") or m.get("caption") or ""
     if m["chat"].get("type") in ("group", "supergroup"):
@@ -383,8 +381,7 @@ def handle(u):
         core.log("advertise_view", m["from"]["id"], lang=lang)
         if m["from"]["id"] != core.admin_id() and core.admin_id():
             u = m["from"]
-            tg("sendMessage", chat_id=core.admin_id(), text=f"💼 Интерес к рекламе: {u.get('first_name', '')} "
-               f"@{u.get('username') or '—'} (id {u['id']}) открыл /advertise")
+            tg("sendMessage", chat_id=core.admin_id(), text=f"💼 Интерес к рекламе: {core.ucode(u['id'])} открыл /advertise")
         return
     if m["from"]["id"] == core.admin_id() and text.startswith(("/ad_set", "/ad_off", "/ad_stats")):
         return handle_ad_admin(chat, text)
@@ -434,7 +431,7 @@ def handle(u):
         core.log("feedback", u["id"], lang=lang, detail=text[:500])
         if core.admin_id():
             tg("sendMessage", chat_id=core.admin_id(), parse_mode="HTML", disable_web_page_preview=True,
-               text=core.html_escape(f"💬 Отзыв от {u.get('first_name', '')} @{u.get('username') or '—'} (id {u['id']}):")
+               text=core.html_escape(f"💬 Отзыв от {core.ucode(u['id'])}:")
                + f"\n\n<pre>{core.html_escape(text[:3500])}</pre>")
         tg("sendMessage", chat_id=chat, text=T[lang]["fb_thanks"], reply_to_message_id=m["message_id"])
         return
@@ -468,10 +465,9 @@ def relay_to_admin(m, text, lang, kind):
     if n >= RELAY_PER_DAY:
         return
     core.kv_set(k, str(n + 1))
-    name = " ".join(x for x in (u.get("first_name"), u.get("last_name")) if x) or "без имени"
-    nick = f" @{u['username']}" if u.get("username") else ""
+    name, nick = core.ucode(u.get("id")), ""
     note = "" if n + 1 < RELAY_PER_DAY else f"\n(лимит {RELAY_PER_DAY} в день, дальше сегодня не пересылаю)"
-    head = f"✉️ {name}{nick} (id {u.get('id')}, {lang}) написал(а) не ссылку{' — ' + kind if kind == 'bad_host' else ''}:{note}"
+    head = f"✉️ {name} ({lang}) написал(а) не ссылку{' — ' + kind if kind == 'bad_host' else ''}:{note}"
     if text and not any(m.get(t) for t in MEDIA_TYPES):
         # in <pre>: any link a stranger wrote stays plain text, so the owner can't open a phishing page by a tap
         tg("sendMessage", chat_id=admin, parse_mode="HTML", disable_web_page_preview=True,

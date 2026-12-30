@@ -1,7 +1,8 @@
 """Admin: every download ever, newest first, with keyset paging.
-GET /api/history?limit=50&before=<ISO ts>&status=ok|fail&platform=yt|ig&q=<name, @username or ID>
-Header X-Admin-Key (or ?key=). The admin key is checked inside the database function."""
-import json, os
+GET /api/history?limit=50&before=<ISO ts>&status=ok|fail&platform=yt|ig&q=<user code U-XXXXXX or link text>
+Header X-Admin-Key. Users come back as pseudonymous codes, never names or Telegram IDs."""
+import json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import requests
@@ -30,10 +31,21 @@ class handler(BaseHTTPRequestHandler):
             limit = int(g("limit") or 50)
         except ValueError:
             limit = 50
+        qtext = (g("q") or "")[:80] or None
+        if qtext and qtext.upper().startswith("U-"):    # a user code: find whose it is (codes are one-way)
+            import ids
+            try:
+                ru = requests.post(f"{os.environ['SUPABASE_URL']}/rest/v1/rpc/linkster_users_list", timeout=15,
+                                   headers={"apikey": os.environ["SUPABASE_KEY"], "Content-Type": "application/json"},
+                                   json={"p_key": key})
+                match = [u["user_id"] for u in (ru.json() if ru.status_code == 200 else []) if ids.code(u["user_id"]) == qtext.upper()]
+            except Exception:
+                match = []
+            qtext = str(match[0]) if match else "0"
         body = {"p_key": key, "p_limit": limit, "p_before": g("before"),
                 "p_status": g("status") if g("status") in ("ok", "fail") else None,
                 "p_platform": g("platform") if g("platform") in ("yt", "ig") else None,
-                "p_q": (g("q") or "")[:80] or None}
+                "p_q": qtext}
         try:
             r = requests.post(f"{os.environ['SUPABASE_URL']}/rest/v1/rpc/linkster_history", timeout=15,
                               headers={"apikey": os.environ["SUPABASE_KEY"], "Content-Type": "application/json"},
@@ -42,4 +54,5 @@ class handler(BaseHTTPRequestHandler):
             return self._send(502, b'{"error":"upstream"}')
         if r.status_code != 200:
             return self._send(403 if "denied" in r.text else 502, b'{"error":"denied"}' if "denied" in r.text else b'{"error":"upstream"}')
-        self._send(200, json.dumps(r.json(), ensure_ascii=False).encode())
+        from ids import anon
+        self._send(200, json.dumps(anon(r.json()), ensure_ascii=False).encode())

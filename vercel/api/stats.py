@@ -1,49 +1,22 @@
-"""Admin metrics proxy: ?key=ADMIN_KEY&days=14 -> JSON from Supabase RPC.
+"""Admin metrics proxy: header X-Admin-Key, ?days=14 -> JSON from Supabase RPCs.
 
-Users seen before names were logged come back in `unnamed`; their public Telegram
-profile (first name, @username) is looked up with getChat and saved, so the
-dashboard shows names instead of numeric IDs.
+People are never shown by name, @username or Telegram ID: every user field is replaced by a pseudonymous
+code (ids.code, e.g. U-7K2M9Q) before the JSON leaves the server.
 """
 import json, os, sys
-from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import requests
+import ids
 
 SB = lambda: os.environ["SUPABASE_URL"]
 HDR = lambda: {"apikey": os.environ["SUPABASE_KEY"], "Content-Type": "application/json"}
+from ids import anon
 
 
-def lookup(uid):
-    """getChat -> {user_id, first_name, last_name, username} or None. Never raises."""
-    try:
-        r = requests.get(f"https://api.telegram.org/bot{os.environ['BOT_TOKEN']}/getChat",
-                         params={"chat_id": uid}, timeout=4).json()
-        c = r.get("result") or {}
-        if not r.get("ok") or not (c.get("first_name") or c.get("username")):
-            return None
-        u = {"user_id": uid, **{k: c.get(k) for k in ("first_name", "last_name", "username") if c.get(k)}}
-        if os.environ.get("LOG_KEY"):
-            requests.post(f"{SB()}/rest/v1/rpc/linkster_set_user", timeout=4, headers=HDR(),
-                          json={"p_key": os.environ["LOG_KEY"], "p": u})
-        return u
-    except Exception as e:
-        print("lookup failed", uid, repr(e))
-        return None
-
-
-def fill_names(data):
-    ids = [i for i in (data.pop("unnamed", None) or []) if i]
-    if not ids or not os.environ.get("BOT_TOKEN"):
-        return
-    with ThreadPoolExecutor(8) as ex:
-        found = {u["user_id"]: u for u in ex.map(lookup, ids) if u}
-    for row in ((data.get("top_users") or []) + (data.get("recent") or []) + (data.get("users") or [])
-                + (data.get("ratings") or [])):
-        u = found.get(row.get("user_id"))
-        if u and not (row.get("first_name") or row.get("username")):
-            row.update({k: v for k, v in u.items() if k != "user_id"})
+def fill_names(data):      # kept for compatibility: names are no longer looked up
+    data.pop("unnamed", None)
 
 
 class handler(BaseHTTPRequestHandler):
@@ -75,9 +48,7 @@ class handler(BaseHTTPRequestHandler):
             if rt.status_code != 200:
                 return self._send(403, b'{"error":"denied"}')
             data = {"ratings": rt.json()}
-            data["unnamed"] = [r["user_id"] for r in data["ratings"] if not (r.get("first_name") or r.get("username"))][:60]
-            fill_names(data)
-            return self._send(200, json.dumps(data, ensure_ascii=False).encode())
+            return self._send(200, json.dumps(anon(data), ensure_ascii=False).encode())
         if (q.get("only") or [""])[0] == "users":
             try:
                 ru = requests.post(f"{SB()}/rest/v1/rpc/linkster_users_list", timeout=15, headers=HDR(),
@@ -87,9 +58,7 @@ class handler(BaseHTTPRequestHandler):
             if ru.status_code != 200:
                 return self._send(403, b'{"error":"denied"}')
             data = {"users": ru.json()}
-            data["unnamed"] = [u["user_id"] for u in data["users"] if not (u.get("first_name") or u.get("username"))][:60]
-            fill_names(data)
-            return self._send(200, json.dumps(data, ensure_ascii=False).encode())
+            return self._send(200, json.dumps(anon(data), ensure_ascii=False).encode())
         try:
             r = requests.post(f"{SB()}/rest/v1/rpc/linkster_stats", timeout=15, headers=HDR(),
                               json={"p_key": key, "p_days": days})
@@ -117,9 +86,5 @@ class handler(BaseHTTPRequestHandler):
             data["users"] = ru.json() if ru.status_code == 200 else []
         except Exception:
             data["users"] = []
-        # users without a stored name: look them up too (same getChat path as top/recent)
-        data.setdefault("unnamed", [])
-        data["unnamed"] = list({*data["unnamed"], *[u["user_id"] for u in data["users"] + data["ratings"]
-                                                     if not (u.get("first_name") or u.get("username"))]})[:60]
-        fill_names(data)
-        self._send(200, json.dumps(data, ensure_ascii=False).encode())
+        data.pop("unnamed", None)
+        self._send(200, json.dumps(anon(data), ensure_ascii=False).encode())

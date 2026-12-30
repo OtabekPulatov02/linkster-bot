@@ -460,9 +460,14 @@ def kick_worker(payload: dict):
 
 
 def who(user):
-    """Public Telegram profile fields to store next to the numeric ID."""
-    user = user or {}
-    return {k: user.get(k) for k in ("first_name", "last_name", "username") if user.get(k)}
+    """Profile fields to store next to the numeric ID: none. Names and @usernames are not collected
+    (data minimisation); people appear in the admin as a pseudonymous code, see ucode()."""
+    return {}
+
+
+def ucode(uid):
+    import ids
+    return ids.code(uid)
 
 
 _CRED_RE = re.compile(r"(?:[a-z0-9+.-]+://)?[^\s'\"()]*:[^\s'\"()]*@(?:gw\.)?[a-z0-9.-]*(?:dataimpulse|proxy)[a-z0-9.-]*(?::\d+)?",
@@ -2309,9 +2314,8 @@ def problems_digest():
         return len(rows)
     lines = [f"🔴 <b>Проблемы за последние минуты: {len(rows)}</b>"]
     for r in rows[:15]:
-        name = (" ".join(x for x in (r.get("first_name"), r.get("last_name")) if x)
-                or (f"id {r['user_id']}" if r.get("user_id") else "фоновая задача"))
-        nick = f" @{r['username']}" if r.get("username") else ""
+        name = ucode(r["user_id"]) if r.get("user_id") else "фоновая задача"
+        nick = ""
         t = datetime.fromisoformat(r["ts"]).astimezone(timezone.utc).timestamp() + 5 * 3600
         when = time.strftime("%H:%M", time.gmtime(t))
         what = "потеряна задача" if r["kind"] == "job_lost" else "сбой кода" if r["kind"] == "crash" else \

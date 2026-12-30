@@ -6,61 +6,61 @@
     "api/worker.py": {
       "maxDuration": 300,
       "memory": 2048,
-      "includeFiles": "{bin/**,core.py,ig.py,promo.json,channel.json,texts.py}"
+      "includeFiles": "{bin/**,core.py,ig.py,promo.json,channel.json,texts.py,ids.py}"
     },
     "api/webhook.py": {
       "maxDuration": 30,
-      "includeFiles": "{core.py,ig.py,promo.json,texts.py}",
+      "includeFiles": "{core.py,ig.py,promo.json,texts.py,ids.py}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/curl_cffi/**}"
     },
     "api/app.py": {
       "maxDuration": 30,
-      "includeFiles": "{core.py,texts.py}",
+      "includeFiles": "{core.py,texts.py,ids.py}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}"
     },
     "api/stats.py": {
       "maxDuration": 20,
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}",
-      "includeFiles": "guard.py"
+      "includeFiles": "{guard.py,ids.py}"
     },
     "api/probe.py": {
       "maxDuration": 120,
       "memory": 1024,
-      "includeFiles": "{bin/**,core.py,ig.py,texts.py,guard.py}"
+      "includeFiles": "{bin/**,core.py,ig.py,texts.py,guard.py,ids.py}"
     },
     "api/history.py": {
       "maxDuration": 20,
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}",
-      "includeFiles": "guard.py"
+      "includeFiles": "{guard.py,ids.py}"
     },
     "api/keepalive.py": {
       "maxDuration": 20,
-      "includeFiles": "{core.py,texts.py}",
+      "includeFiles": "{core.py,texts.py,ids.py}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**}"
     },
     "api/broadcast.py": {
       "maxDuration": 60,
-      "includeFiles": "{core.py,texts.py,guard.py}",
+      "includeFiles": "{core.py,texts.py,guard.py,ids.py}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}"
     },
     "api/r.py": {
       "maxDuration": 10,
-      "includeFiles": "{core.py,texts.py}",
+      "includeFiles": "{core.py,texts.py,ids.py}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**,**/curl_cffi/**}"
     }
   },
   "rewrites": [
     {
       "source": "/admin/users",
-      "destination": "/users.html"
+      "destination": "/admin.html"
     },
     {
       "source": "/admin/ratings",
-      "destination": "/ratings.html"
+      "destination": "/admin.html"
     },
     {
       "source": "/admin/history",
-      "destination": "/history.html"
+      "destination": "/admin.html"
     },
     {
       "source": "/admin",
