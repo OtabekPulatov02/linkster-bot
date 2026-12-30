@@ -262,10 +262,10 @@ const smokeMat = () => new THREE.ShaderMaterial({
       vec3 t0 = (-0.5 - vRo)/rd, t1 = (0.5 - vRo)/rd; vec3 tmn = min(t0,t1), tmx = max(t0,t1);
       float a = max(max(tmn.x,tmn.y),max(tmn.z,0.0)), b = min(min(tmx.x,tmx.y),tmx.z);
       if (b <= a) discard;
-      const int STEPS = 22; float dt = (b-a)/float(STEPS); vec3 p = vRo + rd*a;
+      const int STEPS = 16; float dt = (b-a)/float(STEPS); vec3 p = vRo + rd*a;
       float T = 1.0; vec3 col = vec3(0.0);
-      for (int i=0;i<STEPS;i++){ float d = dens(p)*0.55*life;
-        if (d > 0.002){ float light = clamp(dens(p + vec3(0.0,0.12,0.0)) , 0.0, 1.0);   // cheap self-shadow toward the sky
+      for (int i=0;i<STEPS;i++){ float d = dens(p)*0.38*life;
+        if (d > 0.002){ float light = clamp(0.5 - p.y*0.9, 0.0, 1.0);   // cheap: darker underneath, lit from above
           vec3 c = mix(tint*(1.0 - light*0.55), vec3(1.0,0.55,0.2)*2.4, hot*smoothstep(0.35,0.9,d)*life);
           col += T*d*c; T *= 1.0 - d; if (T < 0.03) break; }
         p += rd*dt; }

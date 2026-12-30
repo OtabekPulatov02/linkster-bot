@@ -65,17 +65,20 @@ export function create(api, M) {
     const out = f.k >= 0 ? -1 : 1;
     const ra = f.p.clone().addScaledVector(f.n, out * (HALF + 0.3)), rb = ra.clone().setY(ra.y + 0.7);
     railPos.push(ra.x, ra.y + 0.25, ra.z, rb.x, rb.y, rb.z);
-    if (i < N) railIdx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    // where a bend changes direction the rail/wall switch sides: don't stitch across the road (that made giant black planes)
+    const same = i < N && (frames[i + 1].k >= 0 ? -1 : 1) === out;
+    if (same) railIdx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     const wa = f.p.clone().addScaledVector(f.n, -out * (HALF + 1.5)), wb = f.p.clone().addScaledVector(f.n, -out * (HALF + 6)).setY(f.p.y + 9 + Math.sin(i * 0.37) * 2);
     wallPos.push(wa.x, wa.y - 0.2, wa.z, wb.x, wb.y, wb.z);
-    if (i < N) wallIdx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    if (same) wallIdx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   });
   const mk = (p, ix, mat, u) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); if (u) g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m; };
   roadTex.wrapT = THREE.RepeatWrapping;
   mk(pos, idx, pbrify(new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide }), 'asphalt', [1, 1]), uv);
   mk(railPos, railIdx, new THREE.MeshStandardMaterial({ color: 0xc8cdd8, metalness: 0.9, roughness: 0.3, side: THREE.DoubleSide, emissive: 0x101020 }));
   const rockTex = canvasTex(256, 256, (g, w, h) => noise(g, w, h, '#2a2630', 0.35, 9000, 3), [1, 1]);
-  mk(wallPos, wallIdx, pbrify(new THREE.MeshStandardMaterial({ map: rockTex, roughness: 0.95, side: THREE.DoubleSide }), 'rock', [1, 1]));
+  const wallUV = []; for (let i = 0; i <= N; i++) wallUV.push(i * 0.25, 0, i * 0.25, 1);
+  mk(wallPos, wallIdx, pbrify(new THREE.MeshStandardMaterial({ map: rockTex, roughness: 0.95, side: THREE.DoubleSide }), 'rock', [1, 1]), wallUV);
   // reflectors on the rails, pines, city lights far below
   const refl = new THREE.MeshBasicMaterial({ color: 0xff4040, toneMapped: false });
   const roadPines = [];
@@ -88,16 +91,23 @@ export function create(api, M) {
   const pineMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
   scene.add(instanced({ geometry: pineGeometry(), material: pineMat }, roadPines));
   // displaced mountains around the pass; the slope mask puts snow only on ledges, never on cliffs
-  const near = new Map(), CELL = 40;
-  for (let i = 0; i <= N; i += 2) { const f = frames[i]; const k = Math.floor(f.p.x / CELL) + ',' + Math.floor(f.p.z / CELL); if (!near.has(k)) near.set(k, []); near.get(k).push(f.p); }
-  const distRoad = (x, z) => { let m = 1e9; const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
-    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) for (const p of near.get((cx + a) + ',' + (cz + b)) || []) m = Math.min(m, (p.x - x) ** 2 + (p.z - z) ** 2);
-    return Math.sqrt(m); };
   const midZ = -(LEN + 300) / 2, TS = Math.max(1800, LEN + 900);
-  const ter = terrain({ size: TS, seg: 190, height: 260, seed: 9.1, rock: 0x2c2a36, grass: 0x14241c, snow: 0xe6ecff, snowLine: 0.42, y: -140,
-    clear: (x, z) => { const d = distRoad(x, z + midZ); return Math.min(1, Math.max(0, (d - 30) / 140)); } });
+  // distance-to-road field (chamfer distance transform on a 12 m grid): mountains only rise far from the road
+  const G = 12, GN = Math.ceil(TS / G) + 2, DF = new Float32Array(GN * GN).fill(1e9);
+  const gi = (x, z) => [Math.floor((x + TS / 2) / G), Math.floor((z - midZ + TS / 2) / G)];
+  for (const f of frames) { const [i, j] = gi(f.p.x, f.p.z); if (i >= 0 && j >= 0 && i < GN && j < GN) DF[j * GN + i] = 0; }
+  const D1 = G, D2 = G * 1.4142;
+  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { let v = DF[j * GN + i];
+    if (i > 0) v = Math.min(v, DF[j * GN + i - 1] + D1); if (j > 0) { v = Math.min(v, DF[(j - 1) * GN + i] + D1); if (i > 0) v = Math.min(v, DF[(j - 1) * GN + i - 1] + D2); if (i < GN - 1) v = Math.min(v, DF[(j - 1) * GN + i + 1] + D2); }
+    DF[j * GN + i] = v; }
+  for (let j = GN - 1; j >= 0; j--) for (let i = GN - 1; i >= 0; i--) { let v = DF[j * GN + i];
+    if (i < GN - 1) v = Math.min(v, DF[j * GN + i + 1] + D1); if (j < GN - 1) { v = Math.min(v, DF[(j + 1) * GN + i] + D1); if (i < GN - 1) v = Math.min(v, DF[(j + 1) * GN + i + 1] + D2); if (i > 0) v = Math.min(v, DF[(j + 1) * GN + i - 1] + D2); }
+    DF[j * GN + i] = v; }
+  const distRoad = (x, z) => { const [i, j] = gi(x, z); if (i < 0 || j < 0 || i >= GN || j >= GN) return 1e9; return DF[j * GN + i]; };
+  const ter = terrain({ size: TS, seg: 190, height: 260, seed: 9.1, rock: 0x4a4658, grass: 0x1c3226, snow: 0xe6ecff, snowLine: 0.42, y: -140,
+    clear: (x, z) => { const d = distRoad(x, z + midZ); const k = Math.min(1, Math.max(0, (d - 130) / 220)); return k * k * (3 - 2 * k); } });
   ter.position.z = midZ; scene.add(ter);
-  const woods = forest(ter, { count: 6000, area: TS * 0.9, minH: -135, maxH: -20, minSlope: 0.8, snowy: true, keep: (x, z) => distRoad(x, z + midZ) > 14 });
+  const woods = forest(ter, { count: 6000, area: TS * 0.9, minH: -120, maxH: 40, minSlope: 0.8, snowy: true, keep: (x, z) => distRoad(x, z + midZ) > 14 });
   woods.position.z = midZ; scene.add(woods);
   const cityG = new THREE.BufferGeometry(), cityP = [];
   for (let i = 0; i < 2500; i++) cityP.push((Math.random() - 0.5) * 1600, -120 - Math.random() * 20, -LEN / 2 + (Math.random() - 0.5) * 1600);
@@ -117,7 +127,7 @@ export function create(api, M) {
   let rival = null;
   if (type === 'duel') { rival = { o: clone('car', { paint: 0x15151a, glow: 0x9a1bff }), s: 14, d: 1.5, v: 0 }; scene.add(rival.o); }
   const smoke = new Bursts(scene, 400), fx = new Bursts(scene, 300);
-  const vol = new SmokeVolumes(scene, 10), debris = new Debris(scene, 120);   // raymarched tyre smoke, breakable rails
+  const vol = new SmokeVolumes(scene, 6), debris = new Debris(scene, 120);   // raymarched tyre smoke, breakable rails
   const snow = weather('snow', { count: 6000, box: [70, 34, 70], wind: [1.2, 0.4] }); scene.add(snow);
   let puffT = 0;
 
@@ -169,7 +179,7 @@ export function create(api, M) {
         const back = car.position.clone().addScaledVector(f.t, 1.8);
         smoke.emit(back.clone().addScaledVector(f.n, -0.8).setY(back.y + 0.2), 2, 0xb8b8c8, 1.5, 3);
         smoke.emit(back.clone().addScaledVector(f.n, 0.8).setY(back.y + 0.2), 2, 0xb8b8c8, 1.5, 3);
-        puffT -= dt; if (puffT <= 0) { puffT = 0.16; vol.puff(back.clone().setY(back.y + 0.7), 2.2 + combo * 0.3, { dur: 1.8, tint: 0xc8c4d4, rise: 0.8, drift: f.t.clone().multiplyScalar(-v * 0.15) }); }
+        puffT -= dt; if (puffT <= 0) { puffT = 0.3; vol.puff(back.clone().setY(back.y + 1.0 + combo * 0.15), 2.0 + combo * 0.3, { dur: 1.8, tint: 0xc8c4d4, rise: 0.8, drift: f.t.clone().multiplyScalar(-v * 0.15) }); }
       } else if (driftT > 0) { driftT = Math.max(0, driftT - dt * 2); if (driftT === 0) combo = 1; }
       if (Math.abs(d) > HALF - 0.9 && alive && !done) { hitRail(); d = Math.sign(d) * (HALF - 1.3); }
       if (alive && !done) s += v * dt;
