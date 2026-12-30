@@ -60,6 +60,7 @@ button{cursor:pointer;border:0;background:none}
 /* cards */
 h2{font-size:15px;font-weight:800;margin:18px 2px 9px;display:flex;justify-content:space-between;align-items:baseline}
 h2 small{color:var(--muted);font-size:12px;font-weight:600}
+.errall{color:#ff5a5f;font-weight:700}
 .dlt{display:block;font-size:12px;font-weight:700;margin:2px 0 1px;color:#3ddc84}.dlt.z{color:var(--mut,#8e95a8);font-weight:600}.dlt.dn{color:#ff6b6b}
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
 @media(min-width:760px){.kpis{grid-template-columns:repeat(4,1fr)}}
@@ -139,18 +140,11 @@ svg text{font-size:10.5px;fill:#74748c;font-weight:600}
 
   <!-- overview -->
   <section id="t-home">
-    <h2 style="margin-top:4px">Сегодня <small id="today-d"></small></h2>
-    <div class="kpis">
-      <div class="k tap" id="k-new-card"><small>Новых пользователей</small><b id="k-new">–</b><em id="k-new2"></em></div>
-      <div class="k"><small>Активных</small><b id="k-dau">–</b><em id="k-dau2"></em></div>
-      <div class="k"><small>Скачиваний</small><b id="k-dl">–</b><em id="k-dl2"></em></div>
-      <div class="k tap" id="k-err-card"><small>Ошибок</small><b id="k-err">–</b><em id="k-err2"></em></div>
-    </div>
-    <h2>За всё время</h2>
+    <h2 style="margin-top:4px">За всё время</h2>
     <div class="kpis">
       <div class="k tap" id="a-users-card"><small>Пользователей</small><b id="a-users">–</b><span class="dlt" id="a-users-d"></span><em id="a-reach"></em></div>
       <div class="k"><small>Скачиваний</small><b id="a-dl">–</b><span class="dlt" id="a-dl-d"></span><em id="a-bytes"></em></div>
-      <div class="k"><small>Успешность</small><b id="a-rate">–</b><span class="dlt" id="a-rate-d"></span><em id="a-avg"></em></div>
+      <div class="k tap" id="a-rate-card"><small>Успешность</small><b id="a-rate">–</b><span class="dlt" id="a-rate-d"></span><em id="a-avg"></em></div>
       <div class="k tap" id="a-rates-card"><small>Оценка</small><b id="a-rate2">–</b><em id="a-rn"></em></div>
     </div>
     <h2 style="align-items:center">Динамика <div class="seg" id="days"><button data-d="7">7 дн</button><button data-d="14">14 дн</button><button data-d="30">30 дн</button></div></h2>
@@ -273,14 +267,9 @@ let S=null, US=[];
 function renderHome(s){
   S=s; US=s.users||[];
   const t=s.totals,td=s.today,tot=t.ok+t.fail,rs=s.ratings_sum||{};
-  $('today-d').textContent=new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
-  $('k-new').textContent=N(td.new_users); $('k-new2').textContent='первый /start сегодня';
-  $('k-dau').textContent=N(td.users); $('k-dau2').textContent='сами что-то сделали';
-  $('k-dl').textContent=N(td.ok); $('k-dl2').textContent='успешных';
-  $('k-err').textContent=N(td.fail); $('k-err2').textContent=td.fail+td.ok?Math.round(td.fail/(td.fail+td.ok)*100)+'% загрузок':'без учёта отказов';
   $('a-users').textContent=N(t.users); $('a-reach').textContent=t.reach>t.users?'ещё '+N(t.reach-t.users)+' без /start (группы, Business)':'нажали /start';
   $('a-dl').textContent=N(t.ok); $('a-bytes').textContent=MB(t.bytes);
-  $('a-rate').textContent=tot?Math.round(t.ok/tot*100)+'%':'–'; $('a-avg').textContent='в среднем '+(t.avg_ms/1000).toFixed(1)+' с';
+  $('a-rate').textContent=tot?Math.round(t.ok/tot*100)+'%':'–'; $('a-avg').innerHTML=`<span class="errall">${N(t.fail)} ${t.fail%10===1&&t.fail%100!==11?'ошибка':[2,3,4].includes(t.fail%10)&&![12,13,14].includes(t.fail%100)?'ошибки':'ошибок'} всего</span>`;
   const delta=(id,n,word)=>{const e=$(id);e.className='dlt'+(n?'':' z');e.textContent=n?'+'+N(n)+' '+word:'0 сегодня';};
   delta('a-users-d',td.new_users,'сегодня'); delta('a-dl-d',td.ok,'сегодня');
   { const tt=td.ok+td.fail, r=tt?Math.round(td.ok/tt*100):null, all=tot?Math.round(t.ok/tot*100):null, e=$('a-rate-d');
@@ -381,9 +370,9 @@ function go(t,push){
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)});
 $('go-dl').onclick=()=>go('dl'); $('a-rates-card').onclick=()=>go('rates');
 const pick=(id,v,attr)=>[...$(id).querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x.dataset[attr]===v));
-$('k-new-card').onclick=()=>{uf='today';pick('uf','today','f');go('users')};
+
 $('a-users-card').onclick=()=>{uf='';pick('uf','','f');go('users')};
-$('k-err-card').onclick=()=>{dst='fail';pick('dst','fail','v');go('dl')};
+$('a-rate-card').onclick=()=>{dst='fail';pick('dst','fail','v');go('dl')};
 $('go-fails').onclick=()=>{dst='fail';pick('dst','fail','v');go('dl')};
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;days=+b.dataset.d;localStorage.setItem('lk_days',days);
   [...$('days').children].forEach(x=>x.classList.toggle('on',x===b));loadHome()});
