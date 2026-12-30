@@ -1,7 +1,9 @@
 # Credits
 
-- Hero model and its Idle / Walk / Run animations: the "Vanguard" soldier from Adobe Mixamo, as shipped in the three.js
-  examples (`examples/models/gltf/Soldier.glb`). Mixamo characters and animations are royalty-free for use in games;
-  they may not be redistributed as standalone assets. Before a public launch, download Kai's own model and the full
-  animation set from your Mixamo account and replace `models/kai.glb`.
+- Hero "Kai" was built in Blender 5.3 with **MPFB 2** (MakeHuman for Blender; generated humans are free to use).
+- Clothes, hair, skin, eyes, eyebrows and eyelashes: **MakeHuman system assets**, `shirts01` and `pants01`
+  asset packs, all **CC0** (https://static.makehumancommunity.org/assets/assetpacks.html).
+- Animations (idle, walk, run, sprint, strafes, crouch, jumps, falls, landings, guard, punch, kick, dodge,
+  fist pump, flex, robot dance): **Moveset Free** by NoMicro Studio, content licensed **CC BY 4.0**
+  (https://creativecommons.org/licenses/by/4.0/) - https://moveset3d.com. Finger poses adjusted for Kai.
 - Engine: three.js r170 (MIT), loaded from jsDelivr.
