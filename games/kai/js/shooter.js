@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { envTex, makeSky, canvasTex, noise, windowsTex, shadowSun, Bursts } from './engine.js';
 import { makeHero3D, updateHero3D } from './hero3d.js';
 import { clone } from './props.js';
+import { skyEnv, pbrify, building, terrain, lightShaft, SmokeVolumes, weather, Debris, instanced, crispShadows, Q } from './fx.js';
 
 function makeBlaster(hero) {
   const g = new THREE.Group();
@@ -42,12 +43,12 @@ export function create(api, M) {
   const L = api.LANG, tx = (ru, uz, en) => ({ ru, uz, en })[L];
   const type = M.type;
   const scene = new THREE.Scene();
-  scene.environment = envTex; scene.environmentIntensity = 0.35;
-  scene.fog = new THREE.FogExp2(0x160c2a, 0.014);
-  scene.add(makeSky(0x05040f, 0x2a1240, 0x070510, new THREE.Vector3(-0.5, 0.3, -1), 0xff5aa8, 0.01));
+  scene.fog = new THREE.FogExp2(0x160c2a, 0.012);
+  const sky = makeSky(0x05040f, 0x2a1240, 0x070510, new THREE.Vector3(-0.5, 0.3, -1), 0xff5aa8, 0.01); scene.add(sky);
+  scene.environment = skyEnv(sky); scene.environmentIntensity = 0.6;
   const cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
   scene.add(new THREE.HemisphereLight(0x7a6dff, 0x1a0a14, 0.5));
-  const moon = shadowSun(0xc8b8ff, 1.6, new THREE.Vector3(-10, 18, 8), 16); scene.add(moon, moon.target);
+  const moon = crispShadows(shadowSun(0xc8b8ff, 1.6, new THREE.Vector3(-10, 18, 8), 16), 16, 2048); scene.add(moon, moon.target);
   const pink = new THREE.PointLight(0xff2d8a, 40, 22); pink.position.set(-8, 4, -6); scene.add(pink);
   const cyan = new THREE.PointLight(0x00e5ff, 35, 22); cyan.position.set(8, 3, -4); scene.add(cyan);
 
@@ -57,7 +58,7 @@ export function create(api, M) {
     g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3;
     for (let i = 0; i <= w; i += 128) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
   }, [8, 8]);
-  const roof = new THREE.Mesh(new THREE.PlaneGeometry(44, 44), new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.8 }));
+  const roof = new THREE.Mesh(new THREE.PlaneGeometry(44, 44), pbrify(new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.8 }), 'concrete', [8, 8]));
   roof.rotation.x = -Math.PI / 2; roof.receiveShadow = true; scene.add(roof);
   const heli = new THREE.Mesh(new THREE.RingGeometry(3.4, 3.6, 64), new THREE.MeshBasicMaterial({ color: 0xffd166, toneMapped: false }));
   heli.rotation.x = -Math.PI / 2; heli.position.set(0, 0.01, 0.5); scene.add(heli);
@@ -83,16 +84,36 @@ export function create(api, M) {
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(18, 4.5), new THREE.MeshBasicMaterial({ map: signTex, transparent: true, toneMapped: false }));
   sign.position.set(-4, 5.5, -22.4); scene.add(sign);
   const wins = [windowsTex(0.45, false), windowsTex(0.3), windowsTex(0.55, false)];
-  for (let i = 0; i < 70; i++) {
-    const a = Math.random() * Math.PI * 2, r = 50 + Math.random() * 90, h = 20 + Math.random() * 70, w = 8 + Math.random() * 10;
-    const tex = wins[i % 3].clone(); tex.needsUpdate = true; tex.repeat.set(w / 14, h / 22);
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), new THREE.MeshStandardMaterial({ color: 0x1c1830, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.7, roughness: 0.6 }));
-    b.position.set(Math.cos(a) * r, h / 2 - 30, Math.sin(a) * r - 20); scene.add(b);
+  // near ring: procedurally assembled towers; far ring: thousands of instanced blocks (one draw call)
+  for (let i = 0; i < Math.round(26 * Math.max(Q, 0.6)); i++) {
+    const a = Math.random() * Math.PI * 2, r = 50 + Math.random() * 60, h = 20 + Math.random() * 70, w = 8 + Math.random() * 10;
+    const tex = wins[i % 3].clone(); tex.needsUpdate = true;
+    const b = building({ w, d: w, h, win: tex, neon: [0xff2d8a, 0x00e5ff, 0x8a5bff][i % 3] });
+    b.position.set(Math.cos(a) * r, -30, Math.sin(a) * r - 20); scene.add(b);
   }
-
+  { const T = []; for (let i = 0; i < Math.round(2400 * Q); i++) { const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 330, h = 10 + Math.random() * 60;
+      T.push({ p: new THREE.Vector3(Math.cos(a) * r, -30, Math.sin(a) * r - 20), r: Math.random() * 3, s: 1, h }); }
+    const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
+    const tex = windowsTex(0.5, false); tex.repeat.set(1, 3);
+    const city = instanced({ geometry: geo, material: new THREE.MeshStandardMaterial({ color: 0x1a1628, map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.6 }) }, T, { tint: 0xffffff });
+    const im = city.children[0], M4 = new THREE.Matrix4();
+    T.forEach((tr, i) => { M4.compose(tr.p, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, tr.r, 0)), new THREE.Vector3(6 + (i % 7), tr.h, 6 + (i % 5))); im.setMatrixAt(i, M4); });
+    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); scene.add(city); }
+  // displaced hills behind the bay with a slope mask
+  const ter = terrain({ size: 1400, seg: 120, height: 150, seed: 5.2, rock: 0x24203a, grass: 0x1a1430, snow: 0xd8d0ff, snowLine: 0.6, glow: 0x00e5ff, y: -32,
+    clear: (x, z) => Math.min(1, Math.max(0, (Math.hypot(x, z + 20) - 420) / 160)) });
+  scene.add(ter);
+  // searchlights sweeping the sky from the street: volumetric beams
+  const searches = [];
+  for (const [x, z, c] of [[-60, -90, 0xbfe8ff], [70, -110, 0xffc8f0], [-110, -30, 0xbfe8ff]]) {
+    const b = lightShaft(c, { length: 160, radius: 9, strength: 0.12 }); b.position.set(x, -30, z); scene.add(b); searches.push(b);
+  }
+  const roofLamp = lightShaft(0xffe8c8, { length: 6, radius: 3, strength: 0.25 }); roofLamp.position.set(-4, 6.2, -20.5); scene.add(roofLamp);
   const hero = makeHero3D(); hero.root.rotation.y = Math.PI; scene.add(hero.root);
   const gun = makeBlaster(hero);
   const fx = new Bursts(scene, 1100);
+  const smoke = new SmokeVolumes(scene, 10), debris = new Debris(scene, 180);
+  const rain = weather('rain', { count: 6000, box: [50, 30, 50], center: new THREE.Vector3(0, 12, -8), wind: [-2.5, 0.5] }); scene.add(rain);
   const flash = new THREE.PointLight(0x00e5ff, 0, 8); scene.add(flash);
   const boom = new THREE.PointLight(0xff8a3a, 0, 24); scene.add(boom);
 
@@ -159,8 +180,9 @@ export function create(api, M) {
   function explode(p, big = 1) {
     fx.emit(p, 90 * big, 0xff8a3a, 9 * big, 1); fx.emit(p, 40 * big, 0xfff0c0, 4, 1);
     boom.position.copy(p); boom.intensity = 160 * big; shake = Math.max(shake, 0.15 * big); api.haptic('medium');
+    smoke.puff(p, 2.2 * big + 1, { hot: 1, dur: 2 + big, rise: 1.4 });   // raymarched fireball → smoke
   }
-  function killDrone(j) { const d = drones[j]; explode(d.o.position.clone()); scene.remove(d.o); drones.splice(j, 1); score += 100 + wave * 10; api.score(score); api.coin(1); emp = Math.min(1, emp + 0.12); }
+  function killDrone(j) { const d = drones[j]; explode(d.o.position.clone()); debris.shatter(d.o, { pieces: 10, force: 6, dir: new THREE.Vector3(0, 0.5, 0), floor: 0, hide: false }); scene.remove(d.o); drones.splice(j, 1); score += 100 + wave * 10; api.score(score); api.coin(1); emp = Math.min(1, emp + 0.12); }
   function useEMP() {
     if (emp < 1 || !alive || done) return;
     emp = 0; api.haptic('heavy'); shake = 0.4;
@@ -294,7 +316,7 @@ export function create(api, M) {
           }
           if (!hit) for (const j of jammers) if (j.alive && j.center.distanceTo(b.o.position) < 3) {
             hit = true;
-            if (j.open) { j.hp--; fx.emit(b.o.position, 20, 0xff6a3a, 6); api.haptic('light'); if (j.hp <= 0) { j.alive = false; explode(j.center.clone(), 2); scene.remove(j.o, j.shield); score += 500; api.score(score); api.coin(5); } }
+            if (j.open) { j.hp--; fx.emit(b.o.position, 20, 0xff6a3a, 6); api.haptic('light'); if (j.hp <= 0) { j.alive = false; explode(j.center.clone(), 2); debris.shatter(j.o, { pieces: 18, force: 9, floor: 0, hide: false }); scene.remove(j.o, j.shield); score += 500; api.score(score); api.coin(5); } }
             else fx.emit(b.o.position, 10, 0x00e5ff, 3);
           }
           if (!hit && boss && boss.hp > 0 && boss.o.position.distanceTo(b.o.position) < 3) {
@@ -311,7 +333,8 @@ export function create(api, M) {
         if (hit || b.life <= 0) { scene.remove(b.o); bolts.splice(i, 1); }
       }
       flash.intensity *= Math.pow(0.0005, dt); boom.intensity *= Math.pow(0.002, dt);
-      fx.update(dt);
+      fx.update(dt); smoke.update(dt, t); debris.update(dt); rain.userData.tick(t); roofLamp.userData.tick(t);
+      searches.forEach((b, i) => { b.rotation.set(Math.PI + Math.sin(t * 0.3 + i * 2) * 0.35, 0, Math.cos(t * 0.23 + i) * 0.3); b.userData.tick(t); });
       shake = Math.max(0, shake - dt);
       const narrow = innerWidth / innerHeight < 0.8;
       cam.fov = narrow ? 66 : 55; cam.updateProjectionMatrix();

@@ -3,9 +3,10 @@
 // Dodge or block a telegraphed attack (the rival flashes red) to open a counter window. Fill RAGE for a finisher.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { envTex, canvasTex, noise, shadowSun, Bursts } from './engine.js';
+import { envTex, makeSky, canvasTex, noise, shadowSun, Bursts } from './engine.js';
 import { makeActor, loop, once, updateActor, flash } from './actors.js';
 import { clone } from './props.js';
+import { skyEnv, pbrify, lightShaft, SmokeVolumes, weather, Debris, instanced, crispShadows, Q } from './fx.js';
 
 // slices of the Moveset clips (fractions of the clip): [from, to, hit-at]
 const MOVES = {
@@ -34,19 +35,24 @@ export function create(api, M) {
   const L = api.LANG, tx = (ru, uz, en) => ({ ru, uz, en })[L];
   const R = RIVAL[M.rival];
   const scene = new THREE.Scene();
-  scene.environment = envTex; scene.environmentIntensity = 0.35;
+  { // image-based lighting from the alley's own neon: a dark dome with pink and cyan strips, prefiltered
+    const neonA = new THREE.Mesh(new THREE.PlaneGeometry(30, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2d8a).multiplyScalar(4), side: THREE.DoubleSide }));
+    neonA.position.set(-20, 6, 0); neonA.lookAt(0, 6, 0);
+    const neonB = neonA.clone(); neonB.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x00e5ff).multiplyScalar(4), side: THREE.DoubleSide }); neonB.position.set(20, 6, 0); neonB.lookAt(0, 6, 0);
+    scene.environment = skyEnv(makeSky(0x05040a, 0x140a1e, 0x050307), [neonA, neonB]); scene.environmentIntensity = 0.7;
+  }
   scene.background = new THREE.Color(0x07050c);
   scene.fog = new THREE.Fog(0x120818, 8, 30);
   const cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200);
   scene.add(new THREE.HemisphereLight(0x8a6dff, 0x1a0a10, 0.55));
-  const key = shadowSun(0xffe0d0, 1.1, new THREE.Vector3(2, 8, 6), 6, 1024); scene.add(key, key.target);
+  const key = crispShadows(shadowSun(0xffe0d0, 1.1, new THREE.Vector3(2, 8, 6), 6, 1024), 6, 2048); scene.add(key, key.target);
   const pink = new THREE.SpotLight(0xff2d8a, 45, 18, 0.7, 0.6); pink.position.set(-4, 5, 2); pink.target.position.set(0, 0, 0); scene.add(pink, pink.target);
   const cyan = new THREE.SpotLight(0x00e5ff, 40, 18, 0.7, 0.6); cyan.position.set(4, 5, 1); cyan.target.position.set(0, 0, 0); scene.add(cyan, cyan.target);
 
   // alley: wet floor, brick walls, arcade sign, dumpster, barrels, cables, steam
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), new THREE.MeshPhysicalMaterial({ color: 0x121016, roughness: 0.25, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.15 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), pbrify(new THREE.MeshPhysicalMaterial({ color: 0x121016, roughness: 0.25, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.15 }), 'asphalt', [6, 3]));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 12), new THREE.MeshStandardMaterial({ map: brickTex(), roughness: 0.9 }));
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 12), pbrify(new THREE.MeshStandardMaterial({ map: brickTex(), roughness: 0.9 }), 'concrete', [6, 2]));
   wall.position.set(0, 6, -3.2); wall.receiveShadow = true; scene.add(wall);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 1.6), neonText('ARCADE', '#00e5ff')); sign.position.set(-1.8, 3.6, -3.15); scene.add(sign);
   const sign2 = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.9), neonText('OPEN 24H', '#ff2d8a', 1024, 256, 120)); sign2.position.set(3.2, 2.6, -3.15); scene.add(sign2);
@@ -67,6 +73,25 @@ export function create(api, M) {
     (scene.userData.crowd ||= []).push(g);
   }
   const steam = new Bursts(scene, 300), fx = new Bursts(scene, 500);
+  // volumetric beams from the two spotlights
+  const shafts = [];
+  for (const [sp, c] of [[pink, 0xff6ab0], [cyan, 0x7ff0ff]]) {
+    const b = lightShaft(c, { length: 7, radius: 2.8, strength: 0.22 }); b.position.copy(sp.position); b.lookAt(0, 0, 0); b.rotateX(-Math.PI / 2); scene.add(b); shafts.push(b);
+  }
+  const vol = new SmokeVolumes(scene, 6), debris = new Debris(scene, 120);
+  const rain = weather('rain', { count: 3500, box: [22, 12, 10], center: new THREE.Vector3(0, 6, 0), wind: [-1, 0] }); scene.add(rain);
+  const embers = weather('embers', { count: 300, box: [1.2, 3, 1.2], center: new THREE.Vector3(5.1, 2.2, -1.6) }); scene.add(embers);
+  // GPU-instanced litter on the wet floor: cans and paper scraps (one draw call each)
+  { const T = []; for (let i = 0; i < Math.round(260 * Q); i++) T.push({ p: new THREE.Vector3((Math.random() - 0.5) * 18, 0.02, -3 + Math.random() * 5), r: Math.random() * 6.28, s: 0.6 + Math.random() * 0.8 });
+    const can = new THREE.CylinderGeometry(0.035, 0.035, 0.12, 8); can.rotateZ(Math.PI / 2); can.translate(0, 0.035, 0);
+    scene.add(instanced({ geometry: can, material: new THREE.MeshStandardMaterial({ color: 0x9aa0aa, metalness: 0.9, roughness: 0.35 }) }, T.slice(0, T.length / 2), { tint: 0xcc4444 }));
+    const paper = new THREE.PlaneGeometry(0.16, 0.12); paper.rotateX(-Math.PI / 2); paper.translate(0, 0.005, 0);
+    scene.add(instanced({ geometry: paper, material: new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.9, side: THREE.DoubleSide }) }, T.slice(T.length / 2))); }
+  // stack of crates behind the rival: the KO sends him through them (procedural destruction)
+  const crateM = new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.8, ...{} });
+  const crates = [];
+  for (const [x, y, z] of [[2.9, 0.35, -1.9], [3.6, 0.35, -2.0], [3.25, 1.05, -1.95]]) { const c = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.7, 0.7, 2, 0.03), crateM); c.position.set(x, y, z); c.rotation.y = Math.random() * 0.3; c.castShadow = true; scene.add(c); crates.push(c); }
+  let steamT = 0, t_ = 0;
 
   // fighters
   const kai = makeActor('kai'); kai.root.position.set(-1.1, 0, 0); kai.root.rotation.y = Math.PI / 2; scene.add(kai.root); loop(kai, 'guard');
@@ -107,6 +132,7 @@ export function create(api, M) {
     if (done) return; done = true; foeHP = 0;
     fx.emit(foe.root.position.clone().setY(1.3), 120, 0xffd166, 8, 2); shake = 0.5;
     foe.ko = 0.0001; loop(foe, 'idle');
+    setTimeout(() => { for (const c of crates) debris.shatter(c, { pieces: 9, force: 5, dir: new THREE.Vector3(1, 0.4, -0.3) }); vol.puff(new THREE.Vector3(3.2, 0.8, -1.9), 2.4, { dur: 2, tint: 0x9a8a7a, rise: 0.5 }); shake = 0.4; }, 350);
     setTimeout(() => { once(kai, 'chest_pound', { speed: 1 }); kai._onceEnd = 'fist_pump'; }, 600);
     const stars = hp > 0.75 ? 3 : hp > 0.4 ? 2 : 1;
     setTimeout(() => api.win(stars, Math.round(hp * 1000 + R.hp * 5)), 1500);
@@ -205,7 +231,8 @@ export function create(api, M) {
       // crowd sways, steam rises
       for (const c of scene.userData.crowd) { c.userData.ph += dt * (done ? 9 : 3); c.position.y = Math.abs(Math.sin(c.userData.ph)) * (done ? 0.25 : 0.06); }
       if (Math.random() < dt * 8) steam.emit(new THREE.Vector3(-3 + Math.random() * 0.4, 0.1, -2.6), 2, 0x8a7a9a, 0.8, 4);
-      steam.update(dt); fx.update(dt);
+      steamT -= dt; if (steamT <= 0) { steamT = 0.45; vol.puff(new THREE.Vector3(-3 + Math.random() * 0.3, 0.6, -2.6), 1.4, { dur: 2.6, tint: 0x8a7a9a, rise: 0.9, drift: new THREE.Vector3(0.2, 0, 0.1) }); }
+      steam.update(dt); fx.update(dt); vol.update(dt, t_); debris.update(dt); t_ += dt; rain.userData.tick(t_); embers.userData.tick(t_); for (const b of shafts) b.userData.tick(t_);
       fire.intensity = 10 + Math.random() * 6;
       // HUD
       api.objective(`${nameRival}: ${Math.max(0, Math.ceil(foeHP / R.hp * 100))}%`, 1 - Math.max(0, foeHP) / R.hp);

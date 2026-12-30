@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { envTex, makeSky, canvasTex, noise, windowsTex, shadowSun, Bursts } from './engine.js';
 import { makeHero3D, updateHero3D } from './hero3d.js';
 import { clone } from './props.js';
+import { skyEnv, pbrify, building, terrain, forest, lightShaft, SmokeVolumes, weather, Debris, crispShadows, Q } from './fx.js';
 
 const LANES = [-2, 0, 2];
 const SEG = 24;
@@ -40,12 +41,12 @@ export function create(api, M) {
   const L = api.LANG, tx = (ru, uz, en) => ({ ru, uz, en })[L];
   const type = M.type;
   const scene = new THREE.Scene();
-  scene.environment = envTex; scene.environmentIntensity = 0.45;
   scene.fog = new THREE.Fog(0x1a0830, 30, 200);
-  scene.add(makeSky(0x070720, 0x6a1858, 0x12081c, new THREE.Vector3(0, 0.05, -1), 0xff6a5a, 0.03));
+  const sky = makeSky(0x070720, 0x6a1858, 0x12081c, new THREE.Vector3(0, 0.05, -1), 0xff6a5a, 0.03); scene.add(sky);
+  scene.environment = skyEnv(sky); scene.environmentIntensity = 0.7;
   const cam = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.1, 2000);
   scene.add(new THREE.HemisphereLight(0xc08aff, 0x1a0a2a, 0.8));
-  const key = shadowSun(0xffd0f0, 2.0, new THREE.Vector3(6, 16, 10), 14); scene.add(key, key.target);
+  const key = crispShadows(shadowSun(0xffd0f0, 2.0, new THREE.Vector3(6, 16, 10), 14), 12); scene.add(key, key.target);
 
   // synthwave grid far below, scrolling
   const gridTex = canvasTex(512, 512, (g, w, h) => {
@@ -63,6 +64,12 @@ export function create(api, M) {
   });
   const sunD = new THREE.Mesh(new THREE.CircleGeometry(80, 64), new THREE.MeshBasicMaterial({ map: sunTex, transparent: true, fog: false, toneMapped: false }));
   sunD.position.set(0, 20, -720); scene.add(sunD);
+  // displaced synthwave mountains with a slope mask (snow only on flat high ground) and a neon grid at their feet
+  const ter = terrain({ size: 1300, seg: 150, height: 120, seed: 3.7, rock: 0x2a1c40, grass: 0x3a1450, snow: 0xf0e6ff, snowLine: 0.5, glow: 0xff2d8a,
+    clear: (x, z) => Math.min(1, Math.max(0, (Math.abs(x) - 70) / 120)) * Math.min(1, Math.max(0, (-z + 520) / 200) + 0.15), y: -40 });
+  ter.position.z = -520; ter.material.fog = false; scene.add(ter);
+  const pines = forest(ter, { count: 3000, area: 1200, minH: -30, maxH: 30, minSlope: 0.86, snowy: true, keep: (x) => Math.abs(x) > 90 });
+  pines.position.z = -520; pines.traverse(o => { if (o.material) o.material.fog = false; }); scene.add(pines);
 
   // causeway segments
   const deckTex = canvasTex(256, 512, (g, w, h) => {
@@ -70,7 +77,7 @@ export function create(api, M) {
     g.fillStyle = 'rgba(0,229,255,.2)'; for (const x of [w / 3, (2 * w) / 3]) g.fillRect(x - 2, 0, 4, h);
     g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 2; for (let y = 0; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   });
-  const deckMat = new THREE.MeshPhysicalMaterial({ map: deckTex, roughness: 0.5, metalness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.35 });
+  const deckMat = pbrify(new THREE.MeshPhysicalMaterial({ map: deckTex, roughness: 0.5, metalness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.35 }), 'metal', [1, 3]);
   const edgeA = new THREE.MeshBasicMaterial({ color: 0x00e5ff, toneMapped: false }), edgeB = new THREE.MeshBasicMaterial({ color: 0xff2d8a, toneMapped: false });
   const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1b1d26, roughness: 0.6, metalness: 0.5 });
   const segs = [];
@@ -86,11 +93,11 @@ export function create(api, M) {
   }
   const props = [];
   const wins = [windowsTex(0.4, false), windowsTex(0.5), windowsTex(0.3, false)];
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < Math.round(40 * Math.max(Q, 0.6)); i++) {
     const side = i % 2 ? 1 : -1, h = 30 + Math.random() * 80, w = 10 + Math.random() * 12;
-    const tex = wins[i % 3].clone(); tex.needsUpdate = true; tex.repeat.set(w / 14, h / 22);
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), new THREE.MeshStandardMaterial({ color: 0x151827, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.75, roughness: 0.5 }));
-    b.position.set(side * (28 + Math.random() * 40), h / 2 - 40, -i * 10); scene.add(b); props.push({ o: b, span: 400 });
+    const tex = wins[i % 3].clone(); tex.needsUpdate = true;
+    const b = building({ w, d: w, h, win: tex, neon: [0xff2d8a, 0x00e5ff, 0x8a5bff][i % 3] });   // procedural tower
+    b.position.set(side * (28 + Math.random() * 40), -40, -i * 10); scene.add(b); props.push({ o: b, span: 400 });
   }
   for (let i = 0; i < 6; i++) {
     const r = new THREE.Mesh(new THREE.TorusGeometry(7, 0.12, 10, 80), i % 2 ? edgeA : edgeB);
@@ -100,6 +107,8 @@ export function create(api, M) {
   const hero = makeHero3D(); hero.root.rotation.y = Math.PI; scene.add(hero.root);
   const trail = new THREE.PointLight(0x00e5ff, 1.5, 4); scene.add(trail);
   const fx = new Bursts(scene, 700);
+  const smoke = new SmokeVolumes(scene, 6), debris = new Debris(scene, 120);
+  const rain = weather('rain', { count: 5000, box: [30, 22, 60], center: new THREE.Vector3(0, 8, -18), wind: [-2, 0] }); scene.add(rain);
 
   // obstacles
   const barMat = new THREE.MeshPhysicalMaterial({ color: 0xff2d8a, emissive: 0x6a0040, emissiveIntensity: 1, roughness: 0.3, clearcoat: 1 });
@@ -133,6 +142,8 @@ export function create(api, M) {
   if (type === 'hunter' || type === 'tower') {
     hunter = clone('drone', { scale: 1.7 }); hunter.position.set(0, 6, -12); scene.add(hunter);
     hunter.add(new THREE.PointLight(0xff2040, 8, 8));
+    // searchlight: a volumetric beam the drone sweeps over Kai
+    var beam = lightShaft(0xff4a6a, { length: 9, radius: 1.8, strength: 0.4 }); scene.add(beam);
   }
   let tower = null;
   if (type === 'tower') { tower = makeTower(); tower.position.set(0, -40, -(M.dist + 40)); scene.add(tower); }
@@ -194,7 +205,8 @@ export function create(api, M) {
         const depth = o.kind === 'block' ? 1.9 : 0.7;
         if (alive && !done && Math.abs(z) < depth && Math.abs(o.o.position.x - x) < 1.1) {
           const cleared = (o.kind === 'low' && y > 0.7) || (o.kind === 'high' && slide > 0 && y < 0.3);
-          if (!cleared && !o.hit) { o.hit = true; hurt(); }
+          if (!cleared && !o.hit) { o.hit = true; hurt(); debris.shatter(o.o, { pieces: o.kind === 'block' ? 16 : 9, force: 6, dir: new THREE.Vector3(0, 0.6, -1) });
+            smoke.puff(new THREE.Vector3(o.o.position.x, 1, 0), 2.4, { hot: 0.6, dur: 1.6, drift: new THREE.Vector3(0, 0, speed * 0.8) }); }
         }
         if (z > 15) { scene.remove(o.o); obs.splice(i, 1); }
       }
@@ -225,9 +237,14 @@ export function create(api, M) {
             l.fired = true; l.mark.scale.x = 0.5; l.mark.material.color.set(0xff6a8a);
             fx.emit(new THREE.Vector3(LANES[l.lane], 0.5, -2), 50, 0xff2040, 7, 2); api.haptic('medium');
             if (Math.abs(x - LANES[l.lane]) < 1.0) hurt();
+            smoke.puff(new THREE.Vector3(LANES[l.lane], 0.6, -3), 2, { hot: 1, dur: 1.4, drift: new THREE.Vector3(0, 0, speed * 0.8) });
           }
           if (l.t < -0.35) { scene.remove(l.mark); lasers.splice(i, 1); }
         }
+      }
+      if (hunter && beam) {   // beam hangs from the drone and tilts toward Kai
+        beam.position.copy(hunter.position); beam.lookAt(x, 0, 0); beam.rotateX(-Math.PI / 2); beam.scale.y = hunter.position.distanceTo(new THREE.Vector3(x, 0, 0)) / 9;
+        beam.userData.tick(t);
       }
       if (tower) { tower.position.z += mv; tower.userData.beacon.visible = Math.sin(t * 5) > 0; tower.userData.band.rotation.z += dt; }
 
@@ -244,7 +261,7 @@ export function create(api, M) {
         if (alive && !done && dist >= goalD) finish(hits === 0 ? 3 : hits <= 1 ? 2 : 1);
       }
 
-      fx.update(dt);
+      fx.update(dt); smoke.update(dt, t); debris.update(dt, speed); rain.userData.tick(t);
       shake = Math.max(0, shake - dt);
       const narrow = innerWidth / innerHeight < 0.8;
       cam.fov = (narrow ? 70 : 62) + (speed - 15) * 0.25; cam.updateProjectionMatrix();

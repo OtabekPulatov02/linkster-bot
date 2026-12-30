@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { renderer, setScene, render, resize, envTex, makeSky, canvasTex, shadowSun } from './engine.js';
 import { preloadHero, makeHero3D, updateHero3D } from './hero3d.js';
 import { preloadProps } from './props.js';
+import { skyEnv, lightShaft, weather } from './fx.js';
 import { preloadEnemies } from './actors.js';
 import { CHAPTERS, MISSIONS, SPEAKERS } from './story.js';
 
@@ -76,9 +77,8 @@ function toast(html, ms = 2200) { const t = $('toast'); t.innerHTML = html; t.cl
 await Promise.all([preloadHero(), preloadProps()]);
 const hub = (() => {
   const scene = new THREE.Scene();
-  scene.environment = envTex;
-  scene.environmentIntensity = 0.35;
-  scene.add(makeSky(0x0c1024, 0x241433, 0x07080d, new THREE.Vector3(0.4, 0.25, -1), 0xff7a2a, 0.02));
+  const sky = makeSky(0x0c1024, 0x241433, 0x07080d, new THREE.Vector3(0.4, 0.25, -1), 0xff7a2a, 0.02); scene.add(sky);
+  scene.environment = skyEnv(sky); scene.environmentIntensity = 0.6;
   scene.fog = new THREE.Fog(0x120d1d, 14, 40);
   const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 2000);
 
@@ -102,6 +102,10 @@ const hub = (() => {
   const rimA = new THREE.SpotLight(0xff7a1a, 60, 14, 0.6, 0.6); rimA.position.set(-3, 3.5, -3); rimA.target.position.set(0, 1, 0); scene.add(rimA, rimA.target);
   const rimB = new THREE.SpotLight(0x00e5ff, 50, 14, 0.6, 0.6); rimB.position.set(3.2, 2.8, -2.5); rimB.target.position.set(0, 1, 0); scene.add(rimB, rimB.target);
   scene.add(new THREE.HemisphereLight(0x6a7cff, 0x1a0f10, 0.5));
+  // volumetric beams from the two rim lights and floating dust in them
+  const beams = [];
+  for (const [sp, c] of [[rimA, 0xffa060], [rimB, 0x7fefff]]) { const b = lightShaft(c, { length: 5, radius: 1.6, strength: 0.18 }); b.position.copy(sp.position); b.lookAt(0, 0.6, 0); b.rotateX(-Math.PI / 2); scene.add(b); beams.push(b); }
+  const motes = weather('dust', { count: 600, box: [8, 4, 6], center: new THREE.Vector3(0, 2, 0) }); scene.add(motes);
 
   const hero = makeHero3D(); scene.add(hero.root);
   let t = 0, waveAt = 2.5;
@@ -121,6 +125,7 @@ const hub = (() => {
       const pose = (t > waveAt && t < waveAt + 2.2) ? 'wave' : 'idle';
       if (t > waveAt + 9) waveAt = t + 1;
       updateHero3D(hero, dt, pose);
+      motes.userData.tick(t); for (const b of beams) b.userData.tick(t);
     },
   };
 })();

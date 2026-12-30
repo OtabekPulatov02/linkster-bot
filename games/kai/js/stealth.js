@@ -2,8 +2,9 @@
 // Drag anywhere to move (short drag = sneak, long drag = run, which guards hear). Tap the floor to throw
 // a pebble there and pull nearby guards away. Stay out of the flashlight cones.
 import * as THREE from 'three';
+import { skyEnv, pbrify, lightShaft, SmokeVolumes, weather, Debris, crispShadows } from './fx.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { envTex, canvasTex, noise, shadowSun, Bursts } from './engine.js';
+import { envTex, makeSky, canvasTex, noise, shadowSun, Bursts } from './engine.js';
 import { makeActor, loop, once, updateActor } from './actors.js';
 
 // map: '#' container, 'c' crate stack, 'G' guard start, 'T' terminal, 'K' keycard, 'V' vault, 'E' exit/truck, 'S' start
@@ -59,12 +60,14 @@ export function create(api, M) {
   const W = map[0].length, H = map.length, ox = -W * CELL / 2 + CELL / 2, oz = -H * CELL / 2 + CELL / 2;
   const cellPos = (i, j) => new THREE.Vector3(ox + i * CELL, 0, oz + j * CELL);
   const scene = new THREE.Scene();
-  scene.environment = envTex; scene.environmentIntensity = 0.2;
+  { const lampPanel = new THREE.Mesh(new THREE.PlaneGeometry(40, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color(alarm ? 0xff2030 : 0xffb070).multiplyScalar(3), side: THREE.DoubleSide }));
+    lampPanel.position.set(0, 30, 0); lampPanel.rotation.x = Math.PI / 2;
+    scene.environment = skyEnv(makeSky(0x06070c, 0x0c0d14, 0x040405), [lampPanel]); scene.environmentIntensity = 0.45; }
   scene.background = new THREE.Color(0x05060a);
   scene.fog = new THREE.Fog(0x05060a, 18, 40);
   const cam = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 200);
   scene.add(new THREE.HemisphereLight(0x5a6aa0, 0x0a0806, 0.35));
-  const moon = shadowSun(0x8aa0ff, 0.6, new THREE.Vector3(-8, 20, 6), 22, 1536); scene.add(moon, moon.target);
+  const moon = crispShadows(shadowSun(0x8aa0ff, 0.6, new THREE.Vector3(-8, 20, 6), 22, 1536), 14, 2048); scene.add(moon, moon.target);
 
   const floorTex = canvasTex(512, 512, (g, w, h) => {
     noise(g, w, h, '#2a2b30', 0.25, 30000, 2);
@@ -72,10 +75,10 @@ export function create(api, M) {
   }, [W / 3, H / 3]);
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 1 }));
   outer.rotation.x = -Math.PI / 2; outer.position.y = -0.02; scene.add(outer);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W * CELL, H * CELL), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W * CELL, H * CELL), pbrify(new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85 }), 'concrete', [W / 3, H / 3]));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 
-  const boxes = [];   // AABBs in XZ for collision and line of sight
+  const boxes = [], topCrates = [], shafts = [];   // AABBs in XZ for collision and line of sight
   const colors = [0x8a2a2a, 0x2a5a8a, 0x2a7a4a, 0xa06a1a, 0x5a2a7a];
   const ribTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#888'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.35)'; for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 6, h); });
   const crateTex = canvasTex(256, 256, (g, w, h) => { noise(g, w, h, '#7a5a34', 0.3, 5000, 3); g.strokeStyle = '#3a2a14'; g.lineWidth = 14; g.strokeRect(8, 8, w - 16, h - 16); g.beginPath(); g.moveTo(8, 8); g.lineTo(w - 8, h - 8); g.stroke(); });
@@ -88,13 +91,13 @@ export function create(api, M) {
     if (ch === '#') {
       if (edge) { const hgt = j === H - 1 ? 0.5 : 4; const w = new THREE.Mesh(new THREE.BoxGeometry(CELL, hgt, CELL), wallMat); w.position.set(p.x, hgt / 2, p.z); w.receiveShadow = true; scene.add(w); }
       else {
-        const m = new THREE.MeshStandardMaterial({ color: colors[(i * 7 + j * 3) % colors.length], map: ribTex, roughness: 0.55, metalness: 0.5 });
+        const m = pbrify(new THREE.MeshStandardMaterial({ color: colors[(i * 7 + j * 3) % colors.length], map: ribTex, roughness: 0.55, metalness: 0.5 }), 'metal', [1, 1]);
         const c = new THREE.Mesh(new RoundedBoxGeometry(CELL * 0.98, 2.6, CELL * 0.98, 2, 0.05), m); c.position.set(p.x, 1.3, p.z); c.castShadow = c.receiveShadow = true; scene.add(c);
       }
       boxes.push({ x0: p.x - CELL / 2, x1: p.x + CELL / 2, z0: p.z - CELL / 2, z1: p.z + CELL / 2 });
     } else if (ch === 'c') {
       const n = 1 + ((i + j) % 2);
-      for (let k = 0; k < n; k++) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), crateMat); c.position.set(p.x + (k ? 0.1 : 0), 0.6 + k * 1.2, p.z); c.rotation.y = k * 0.3; c.castShadow = c.receiveShadow = true; scene.add(c); }
+      for (let k = 0; k < n; k++) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), crateMat); c.position.set(p.x + (k ? 0.1 : 0), 0.6 + k * 1.2, p.z); c.rotation.y = k * 0.3; c.castShadow = c.receiveShadow = true; scene.add(c); if (k === n - 1 && n > 1) topCrates.push(c); }
       boxes.push({ x0: p.x - 0.7, x1: p.x + 0.7, z0: p.z - 0.7, z1: p.z + 0.7 });
     }
     if (ch === 'S') start = p; if (ch === 'T') term = p; if (ch === 'E') exitP = p; if (ch === 'V') vault = p; if (ch === 'K') cards.push(p); if (ch === 'G') guardStarts.push(p);
@@ -106,6 +109,7 @@ export function create(api, M) {
     const shade = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.3, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0x222, side: THREE.DoubleSide })); shade.position.copy(p); scene.add(shade);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: alarm ? 0xff2030 : 0xffd9a0, toneMapped: false })); bulb.position.copy(p).y -= 0.1; scene.add(bulb);
     (scene.userData.lamps ||= []).push(l);
+    const sh = lightShaft(alarm ? 0xff4050 : 0xffd2a0, { length: 6, radius: 2.4, strength: 0.07 }); sh.position.copy(p).y -= 0.15; scene.add(sh); shafts.push(sh);
   }
   const goalMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.5, toneMapped: false });
   function beacon(p, color) {
@@ -150,6 +154,9 @@ export function create(api, M) {
   // input: drag joystick, tap to throw
   let joy = null, moveV = new THREE.Vector2(), pebbles = alarm ? 2 : 3;
   const pebbleObjs = [], fx = new Bursts(scene, 300);
+  const vol = new SmokeVolumes(scene, 4), debris = new Debris(scene, 80);
+  const dust = weather('dust', { count: 1800, box: [W * CELL, 6, H * CELL], center: new THREE.Vector3(0, 3, 0) }); scene.add(dust);
+  let tt = 0;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
   let t = 0, alive = true, done = false, caught = false, hold = 0, got = 0, maxSus = 0, timeLeft = alarm ? 75 : 0, spotted = 0;
   api.hint(tx('Тяни по экрану — идти · далеко — бег (шумно) · тап по полу — бросить камешек', "Ekranni torting — yurish · uzoq — yugurish (shovqin) · polga tap — tosh otish", 'Drag to move · long drag runs (noisy) · tap the floor to throw a pebble'), 6000);
@@ -242,7 +249,14 @@ export function create(api, M) {
       for (let i = pebbleObjs.length - 1; i >= 0; i--) {
         const pb = pebbleObjs[i]; pb.t += dt * 1.6;
         const q = pb.from.clone().lerp(pb.to, Math.min(1, pb.t)); q.y += Math.sin(Math.min(1, pb.t) * Math.PI) * 2; pb.o.position.copy(q);
-        if (pb.t >= 1) { fx.emit(pb.to.clone().setY(0.1), 14, 0xcfd6e0, 2, 1); noiseAt(pb.to, 9); scene.remove(pb.o); pebbleObjs.splice(i, 1); }
+        if (pb.t >= 1) {
+          fx.emit(pb.to.clone().setY(0.1), 14, 0xcfd6e0, 2, 1);
+          // a pebble that lands on a crate stack knocks the top crate down: it smashes, louder than a pebble
+          const hit = topCrates.find(c => c.visible && Math.hypot(c.position.x - pb.to.x, c.position.z - pb.to.z) < 1.3);
+          if (hit) { debris.shatter(hit, { pieces: 10, force: 4, dir: new THREE.Vector3(0, 0.2, 0) }); vol.puff(hit.position.clone().setY(0.8), 2, { dur: 2, tint: 0x8a7a68, rise: 0.4 }); noiseAt(pb.to, 13); api.haptic('medium'); }
+          else noiseAt(pb.to, 9);
+          scene.remove(pb.o); pebbleObjs.splice(i, 1);
+        }
       }
       api.ability(pebbles / 3, `🪨×${pebbles}`, null);
 
@@ -271,7 +285,7 @@ export function create(api, M) {
         }
       }
       updateActor(kai, dt);
-      fx.update(dt);
+      fx.update(dt); tt += dt; vol.update(dt, tt); debris.update(dt); dust.userData.tick(tt); for (const sh of shafts) sh.userData.tick(tt);
       // camera: tilted top-down following Kai
       const narrow = innerWidth / innerHeight < 0.8;
       cam.fov = narrow ? 58 : 48; cam.updateProjectionMatrix();

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { envTex, makeSky, canvasTex, noise, shadowSun, Bursts } from './engine.js';
 import { makeHero3D, updateHero3D } from './hero3d.js';
 import { clone } from './props.js';
+import { skyEnv, pbrify, terrain, forest, instanced, pineGeometry, lightShaft, SmokeVolumes, weather, Debris, crispShadows, Q } from './fx.js';
 
 function buildTrack(len) {
   // serpentine: alternating bends of varying radius, gently descending
@@ -27,12 +28,12 @@ export function create(api, M) {
   const type = M.type;
   const LEN = M.dist || 2200;
   const scene = new THREE.Scene();
-  scene.environment = envTex; scene.environmentIntensity = 0.3;
-  scene.fog = new THREE.Fog(0x0a0a1e, 60, 320);
-  scene.add(makeSky(0x03040e, 0x1a1238, 0x05040a, new THREE.Vector3(0.5, 0.35, -1), 0xd8e0ff, 0.012));
+  scene.fog = new THREE.Fog(0x0a0a1e, 60, 420);
+  const sky = makeSky(0x03040e, 0x1a1238, 0x05040a, new THREE.Vector3(0.5, 0.35, -1), 0xd8e0ff, 0.012); scene.add(sky);
+  scene.environment = skyEnv(sky); scene.environmentIntensity = 0.55;   // moonlit sky as the light source
   const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 3000);
   scene.add(new THREE.HemisphereLight(0x7a8aff, 0x10080a, 0.55));
-  const moon = shadowSun(0xb8c4ff, 1.2, new THREE.Vector3(30, 40, 10), 24, 1024); scene.add(moon, moon.target);
+  const moon = crispShadows(shadowSun(0xb8c4ff, 1.2, new THREE.Vector3(30, 40, 10), 24, 1024), 18); scene.add(moon, moon.target);
 
   const curve = buildTrack(LEN + 300);
   const total = curve.getLength();
@@ -71,21 +72,33 @@ export function create(api, M) {
   });
   const mk = (p, ix, mat, u) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); if (u) g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m; };
   roadTex.wrapT = THREE.RepeatWrapping;
-  mk(pos, idx, new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide }), uv);
+  mk(pos, idx, pbrify(new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide }), 'asphalt', [1, 1]), uv);
   mk(railPos, railIdx, new THREE.MeshStandardMaterial({ color: 0xc8cdd8, metalness: 0.9, roughness: 0.3, side: THREE.DoubleSide, emissive: 0x101020 }));
   const rockTex = canvasTex(256, 256, (g, w, h) => noise(g, w, h, '#2a2630', 0.35, 9000, 3), [1, 1]);
-  mk(wallPos, wallIdx, new THREE.MeshStandardMaterial({ map: rockTex, roughness: 0.95, side: THREE.DoubleSide }));
+  mk(wallPos, wallIdx, pbrify(new THREE.MeshStandardMaterial({ map: rockTex, roughness: 0.95, side: THREE.DoubleSide }), 'rock', [1, 1]));
   // reflectors on the rails, pines, city lights far below
   const refl = new THREE.MeshBasicMaterial({ color: 0xff4040, toneMapped: false });
-  const pineM = new THREE.MeshStandardMaterial({ color: 0x0c1a14, roughness: 1 });
+  const roadPines = [];
   for (let i = 0; i < N; i += 6) {
     const f = frames[i], out = f.k >= 0 ? -1 : 1;
     const r = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.05), refl); r.position.copy(f.p).addScaledVector(f.n, out * (HALF + 0.3)).setY(f.p.y + 0.6); scene.add(r);
-    if (i % 12 === 0) for (const s of [1, 2]) {
-      const pine = new THREE.Mesh(new THREE.ConeGeometry(1.2 + Math.random(), 5 + Math.random() * 4, 7), pineM);
-      pine.position.copy(f.p).addScaledVector(f.n, out * (HALF + 3 + s * 4 + Math.random() * 3)).setY(f.p.y - 2 - s * 2); scene.add(pine);
-    }
+    if (i % 4 === 0) for (const s of [1, 2, 3]) roadPines.push({ p: f.p.clone().addScaledVector(f.n, out * (HALF + 3 + s * 4 + Math.random() * 3)).setY(f.p.y - 1 - s * 2.2), r: Math.random() * 6.28, s: 1.8 + Math.random() * 1.6 });
   }
+  // GPU instancing: every roadside pine is one instance of a single procedural tree
+  const pineMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
+  scene.add(instanced({ geometry: pineGeometry(), material: pineMat }, roadPines));
+  // displaced mountains around the pass; the slope mask puts snow only on ledges, never on cliffs
+  const near = new Map(), CELL = 40;
+  for (let i = 0; i <= N; i += 2) { const f = frames[i]; const k = Math.floor(f.p.x / CELL) + ',' + Math.floor(f.p.z / CELL); if (!near.has(k)) near.set(k, []); near.get(k).push(f.p); }
+  const distRoad = (x, z) => { let m = 1e9; const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) for (const p of near.get((cx + a) + ',' + (cz + b)) || []) m = Math.min(m, (p.x - x) ** 2 + (p.z - z) ** 2);
+    return Math.sqrt(m); };
+  const midZ = -(LEN + 300) / 2, TS = Math.max(1800, LEN + 900);
+  const ter = terrain({ size: TS, seg: 190, height: 260, seed: 9.1, rock: 0x2c2a36, grass: 0x14241c, snow: 0xe6ecff, snowLine: 0.42, y: -140,
+    clear: (x, z) => { const d = distRoad(x, z + midZ); return Math.min(1, Math.max(0, (d - 30) / 140)); } });
+  ter.position.z = midZ; scene.add(ter);
+  const woods = forest(ter, { count: 6000, area: TS * 0.9, minH: -135, maxH: -20, minSlope: 0.8, snowy: true, keep: (x, z) => distRoad(x, z + midZ) > 14 });
+  woods.position.z = midZ; scene.add(woods);
   const cityG = new THREE.BufferGeometry(), cityP = [];
   for (let i = 0; i < 2500; i++) cityP.push((Math.random() - 0.5) * 1600, -120 - Math.random() * 20, -LEN / 2 + (Math.random() - 0.5) * 1600);
   cityG.setAttribute('position', new THREE.Float32BufferAttribute(cityP, 3));
@@ -103,7 +116,10 @@ export function create(api, M) {
   const headL = new THREE.SpotLight(0xfff1dd, 160, 80, 0.5, 0.5, 1.3); headL.position.set(0, 0.8, -2.2); headL.target.position.set(0, 0, -25); car.add(headL, headL.target);
   let rival = null;
   if (type === 'duel') { rival = { o: clone('car', { paint: 0x15151a, glow: 0x9a1bff }), s: 14, d: 1.5, v: 0 }; scene.add(rival.o); }
-  const smoke = new Bursts(scene, 700), fx = new Bursts(scene, 300);
+  const smoke = new Bursts(scene, 400), fx = new Bursts(scene, 300);
+  const vol = new SmokeVolumes(scene, 10), debris = new Debris(scene, 120);   // raymarched tyre smoke, breakable rails
+  const snow = weather('snow', { count: 6000, box: [70, 34, 70], wind: [1.2, 0.4] }); scene.add(snow);
+  let puffT = 0;
 
   // state
   let s = 6, d = -1.2, ld = 0, v = 8, steer = 0, keyL = false, keyR = false, holdL = false, holdR = false;
@@ -117,6 +133,12 @@ export function create(api, M) {
   function hitRail() {
     hits++; hp -= 0.25; api.hp(hp); v *= 0.55; shake = 0.5; ld = -Math.sign(d) * 4; combo = 1; driftT = 0; api.haptic('heavy');
     fx.emit(car.position.clone().setY(car.position.y + 0.7), 60, 0xffc070, 8, 2);
+    { // a section of guard rail breaks off
+      const f = frameAt(s), out = Math.sign(d) || 1, seg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.7, 4), new THREE.MeshStandardMaterial({ color: 0xc8cdd8, metalness: 0.9, roughness: 0.3 }));
+      seg.position.copy(f.p).addScaledVector(f.n, out * (HALF + 0.3)).setY(f.p.y + 0.5); seg.lookAt(seg.position.clone().add(f.t)); scene.add(seg);
+      debris.shatter(seg, { pieces: 10, force: 7, dir: f.n.clone().multiplyScalar(out).add(f.t.clone().multiplyScalar(-0.5)), floor: f.p.y - 30 });
+      vol.puff(seg.position.clone(), 2.6, { hot: 0.7, dur: 1.6 }); setTimeout(() => scene.remove(seg), 50);
+    }
     if (hp <= 0.01 || (type === 'descent' && hits >= 4)) { alive = false; api.hint(tx('Машина разбита', 'Mashina buzildi', 'The car is wrecked'), 2500); setTimeout(() => api.over(score), 1100); }
   }
   function finish(stars) { if (done) return; done = true; api.win(stars, Math.round(score)); }
@@ -147,6 +169,7 @@ export function create(api, M) {
         const back = car.position.clone().addScaledVector(f.t, 1.8);
         smoke.emit(back.clone().addScaledVector(f.n, -0.8).setY(back.y + 0.2), 2, 0xb8b8c8, 1.5, 3);
         smoke.emit(back.clone().addScaledVector(f.n, 0.8).setY(back.y + 0.2), 2, 0xb8b8c8, 1.5, 3);
+        puffT -= dt; if (puffT <= 0) { puffT = 0.16; vol.puff(back.clone().setY(back.y + 0.7), 2.2 + combo * 0.3, { dur: 1.8, tint: 0xc8c4d4, rise: 0.8, drift: f.t.clone().multiplyScalar(-v * 0.15) }); }
       } else if (driftT > 0) { driftT = Math.max(0, driftT - dt * 2); if (driftT === 0) combo = 1; }
       if (Math.abs(d) > HALF - 0.9 && alive && !done) { hitRail(); d = Math.sign(d) * (HALF - 1.3); }
       if (alive && !done) s += v * dt;
@@ -188,7 +211,7 @@ export function create(api, M) {
         if (alive && !done && timeLeft <= 0) { alive = false; api.hint(tx('Время вышло', 'Vaqt tugadi', 'Out of time'), 2500); setTimeout(() => api.over(score), 900); }
       }
       api.score(score);
-      smoke.update(dt); fx.update(dt);
+      smoke.update(dt); fx.update(dt); vol.update(dt, t); debris.update(dt); snow.userData.tick(t, car.position);
       // chase camera behind the car along the road
       shake = Math.max(0, shake - dt);
       const back = frameAt(s - 9), narrow = innerWidth / innerHeight < 0.8;
