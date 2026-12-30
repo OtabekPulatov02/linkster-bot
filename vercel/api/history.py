@@ -43,7 +43,7 @@ class handler(BaseHTTPRequestHandler):
                 match = []
             qtext = str(match[0]) if match else "0"
         body = {"p_key": key, "p_limit": limit, "p_before": g("before"),
-                "p_status": g("status") if g("status") in ("ok", "fail") else None,
+                "p_status": g("status") if g("status") in ("ok", "fail", "refused") else None,
                 "p_platform": g("platform") if g("platform") in ("yt", "ig") else None,
                 "p_q": qtext}
         try:

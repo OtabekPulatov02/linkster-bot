@@ -89,7 +89,7 @@ svg text{font-size:10.5px;fill:#74748c;font-weight:600}
 .it .l2{color:var(--muted);font-size:12.5px;font-weight:600;margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 10px}
 .it .det{margin-top:9px;padding-top:9px;border-top:1px solid var(--line);font-size:12.5px;color:#c4c4d4;word-break:break-word}
 .it .det b{color:#fff}
-.it.tap{cursor:pointer}
+.it.tap,.k.tap{cursor:pointer}.k.tap:active{background:var(--card2)}
 .it.tap:active{background:var(--card2)}
 .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:800;white-space:nowrap}
 .tag.ok{background:rgba(61,220,151,.13);color:var(--ok)}.tag.bad{background:rgba(255,107,129,.13);color:var(--err)}
@@ -116,7 +116,7 @@ svg text{font-size:10.5px;fill:#74748c;font-weight:600}
 <div id="login" class="login hide">
   <img src="/logo.png" alt="Linkster">
   <p>Админ-панель</p>
-  <form id="lf"><input id="key" type="password" placeholder="Ключ доступа" autocomplete="current-password"><button class="go" type="submit">Войти</button></form>
+  <form id="lf"><input id="key" type="password" autofocus placeholder="Ключ доступа" autocomplete="current-password"><button class="go" type="submit">Войти</button></form>
   <div class="e" id="le"></div>
 </div>
 
@@ -138,24 +138,21 @@ svg text{font-size:10.5px;fill:#74748c;font-weight:600}
 
   <!-- overview -->
   <section id="t-home">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <div class="seg" id="days"><button data-d="7">7 дн</button><button data-d="14">14 дн</button><button data-d="30">30 дн</button></div>
-    </div>
-    <h2>Сегодня</h2>
+    <h2 style="margin-top:4px">Сегодня <small id="today-d"></small></h2>
     <div class="kpis">
-      <div class="k"><small>Новых пользователей</small><b id="k-new">–</b><em id="k-new2"></em></div>
+      <div class="k tap" id="k-new-card"><small>Новых пользователей</small><b id="k-new">–</b><em id="k-new2"></em></div>
       <div class="k"><small>Активных</small><b id="k-dau">–</b><em id="k-dau2"></em></div>
       <div class="k"><small>Скачиваний</small><b id="k-dl">–</b><em id="k-dl2"></em></div>
-      <div class="k"><small>Ошибок</small><b id="k-err">–</b><em id="k-err2"></em></div>
+      <div class="k tap" id="k-err-card"><small>Ошибок</small><b id="k-err">–</b><em id="k-err2"></em></div>
     </div>
     <h2>За всё время</h2>
     <div class="kpis">
-      <div class="k"><small>Пользователей</small><b id="a-users">–</b></div>
+      <div class="k tap" id="a-users-card"><small>Пользователей</small><b id="a-users">–</b><em id="a-reach"></em></div>
       <div class="k"><small>Скачиваний</small><b id="a-dl">–</b><em id="a-bytes"></em></div>
       <div class="k"><small>Успешность</small><b id="a-rate">–</b><em id="a-avg"></em></div>
       <div class="k tap" id="a-rates-card"><small>Оценка</small><b id="a-rate2">–</b><em id="a-rn"></em></div>
     </div>
-    <h2>Динамика <small id="per"></small></h2>
+    <h2 style="align-items:center">Динамика <div class="seg" id="days"><button data-d="7">7 дн</button><button data-d="14">14 дн</button><button data-d="30">30 дн</button></div></h2>
     <div class="cols">
       <div class="p"><h3>Скачивания по дням <span id="ch1n"></span></h3><div id="ch1"></div>
         <div class="legend"><span><i style="background:#6b4bff"></i>MP4</span><span><i style="background:#c46bff"></i>MP3</span></div></div>
@@ -190,7 +187,7 @@ svg text{font-size:10.5px;fill:#74748c;font-weight:600}
   <section id="t-dl" class="hide">
     <div class="bar2">
       <input class="search" id="dq" type="search" placeholder="Код пользователя или часть ссылки" autocomplete="off">
-      <div class="chips" id="dst"><button data-v="" class="on">Все</button><button data-v="ok">Успешные</button><button data-v="fail">Ошибки</button></div>
+      <div class="chips" id="dst"><button data-v="" class="on">Все</button><button data-v="ok">Успешные</button><button data-v="fail">Ошибки</button><button data-v="refused">Отказы</button></div>
       <div class="chips" id="dpl"><button data-v="" class="on">Все платформы</button><button data-v="yt">YouTube</button><button data-v="ig">Instagram</button></div>
     </div>
     <div class="sum" id="dsum"></div>
@@ -262,8 +259,8 @@ function line(el,d){
 
 // ---------- download item (shared by overview and the downloads tab)
 function dlItem(r,full){
-  const ok=r.kind==='job_ok';
-  const tag=`<span class="tag ${ok?'ok':'bad'}">${ok?'ок':esc(ERR[r.err]||r.err||'ошибка')}</span>`;
+  const ok=r.kind==='job_ok', ref=r.kind==='job_refused';
+  const tag=`<span class="tag ${ok?'ok':ref?'mid':'bad'}">${ok?'ок':(ref?'отказ: ':'')+esc(ERR[r.err]||r.err||'ошибка')}</span>`;
   const meta=[PL[r.platform]||'',(r.fmt||'').toUpperCase(),SRC[r.source]||r.source||'',r.ms?(r.ms/1000).toFixed(1)+' с':'',r.bytes?MB(r.bytes):''].filter(Boolean).join(' · ');
   return `<div class="it${r.detail?' tap':''}" data-x="1"><div class="l1"><span class="who">${code(r)}</span>${tag}</div>
     <div class="l2"><span>${full?dt(r.ts):ago(r.ts)}</span><span>${meta}</span></div>${r.detail?`<div class="det hide">${esc(r.detail)}</div>`:''}</div>`;
@@ -275,20 +272,23 @@ let S=null, US=[];
 function renderHome(s){
   S=s; US=s.users||[];
   const t=s.totals,td=s.today,tot=t.ok+t.fail,rs=s.ratings_sum||{};
-  $('k-new').textContent=N(td.new_users); $('k-new2').textContent=N(US.filter(u=>isToday(u.first_seen)).length)+' нажали /start';
-  $('k-dau').textContent=N(td.users); $('k-dau2').textContent='за сегодня';
+  $('today-d').textContent=new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+  $('k-new').textContent=N(td.new_users); $('k-new2').textContent='первый /start сегодня';
+  $('k-dau').textContent=N(td.users); $('k-dau2').textContent='сами что-то сделали';
   $('k-dl').textContent=N(td.ok); $('k-dl2').textContent='успешных';
   $('k-err').textContent=N(td.fail); $('k-err2').textContent=td.fail+td.ok?Math.round(td.fail/(td.fail+td.ok)*100)+'% загрузок':'без учёта отказов';
-  $('a-users').textContent=N(t.users); $('a-dl').textContent=N(t.ok); $('a-bytes').textContent=MB(t.bytes);
+  $('a-users').textContent=N(t.users); $('a-reach').textContent=t.reach>t.users?'ещё '+N(t.reach-t.users)+' без /start (группы, Business)':'нажали /start';
+  $('a-dl').textContent=N(t.ok); $('a-bytes').textContent=MB(t.bytes);
   $('a-rate').textContent=tot?Math.round(t.ok/tot*100)+'%':'–'; $('a-avg').textContent='в среднем '+(t.avg_ms/1000).toFixed(1)+' с';
   $('a-rate2').textContent=rs.avg?rs.avg.toFixed(1)+' ★':'–'; $('a-rn').textContent=rs.n?N(rs.n)+' оценок':'пока нет';
-  $('per').textContent='за '+days+' дн'; $('ch1n').textContent=N(s.daily.reduce((a,x)=>a+x.ok,0));
+  $('ch1n').textContent=N(s.daily.reduce((a,x)=>a+x.ok,0));
   stacked('ch1',s.daily); line('ch2',s.daily);
   bars('b-plat',s.by_platform,PL); bars('b-fmt',s.by_fmt,{mp4:'Видео (MP4)',mp3:'Звук (MP3)'}); bars('b-src',s.by_source,SRC); bars('b-lang',s.by_lang,LG);
   $('b-err').innerHTML=(s.errors||[]).length?s.errors.slice(0,6).map(e=>`<div class="row"><span>${esc(ERR[e.err]||e.err)}</span><span>${N(e.n)}</span></div>`).join(''):'<div class="empty">Ошибок нет</div>';
   $('b-top').innerHTML=(s.top_users||[]).length?s.top_users.slice(0,6).map((u,i)=>`<div class="row"><span class="who" style="font-family:ui-monospace,Menlo,monospace">${i+1}. ${code(u)}</span><span>${N(u.n)}</span></div>`).join(''):'<div class="empty">Нет данных</div>';
   $('recent').innerHTML=(s.recent||[]).slice(0,8).map(r=>dlItem(r,false)).join('')||'<div class="empty">Пока нет загрузок</div>';
-  if(tab==='users')renderUsers();
+  // auto-refresh must not collapse a card someone is reading
+  if(tab==='users'&&!document.querySelector('#ulist .det:not(.hide)'))renderUsers();
 }
 async function loadHome(){
   try{ renderHome(await api('/api/stats?days='+days)); setLive(true); return true }
@@ -302,16 +302,17 @@ function renderUsers(){
   const wk=Date.now()-7*864e5;
   let L=US.filter(u=>{
     if(uq&&!(u.uid||'').toUpperCase().includes(uq.toUpperCase()))return false;
-    if(uf==='today')return isToday(u.first_seen);
+    if(uf==='today')return isToday(u.first_start||u.first_seen);
     if(uf==='active')return u.last_dl&&new Date(u.last_dl)>wk;
     if(uf==='biz')return u.business; if(uf==='rated')return !!u.rating; if(uf==='blocked')return u.blocked;
     return true});
-  L.sort((a,b)=>us==='ok'||us==='fail'?(b[us]||0)-(a[us]||0):new Date(b[us]||0)-new Date(a[us]||0));
+  const key2=us==='first_seen'?'first_start':us;
+  L.sort((a,b)=>us==='ok'||us==='fail'?(b[us]||0)-(a[us]||0):new Date(b[key2]||b[us]||0)-new Date(a[key2]||a[us]||0));
   $('usum').innerHTML=`<span>Показано <b>${N(Math.min(L.length,ushow))}</b> из <b>${N(L.length)}</b></span><span>всего ${N(US.length)}</span>`;
   $('ulist').innerHTML=L.slice(0,ushow).map(u=>{
     const tags=[u.business?'<span class="tag v">Business</span>':'',u.blocked?'<span class="tag bad">заблокировал</span>':'',u.rating?`<span class="stars">${'★'.repeat(+u.rating||0)}</span>`:''].join(' ');
     return `<div class="it tap" data-x="1"><div class="l1"><span class="who">${code(u)} ${FL[u.lang]||''}</span><span>${tags}</span></div>
-      <div class="l2"><span>пришёл ${dt(u.first_seen)}</span><span>скачал ${N(u.ok)}${u.fail?' · ошибок '+N(u.fail):''}</span><span>был ${ago(u.last_seen)}</span></div>
+      <div class="l2"><span>пришёл ${dt(u.first_start||u.first_seen)}</span><span>скачал ${N(u.ok)}${u.fail?' · ошибок '+N(u.fail):''}</span><span>активен ${ago(u.last_seen)}</span></div>
       <div class="det hide">Источник: <b>${esc(src(u.start_src))}</b><br>Instagram ${N(u.ig)} · YouTube ${N(u.yt)} · MP3 ${N(u.mp3)}<br>Где качал: ${esc((u.sources||[]).map(x=>SRC[x]||x).join(', ')||'—')}<br>
       Последняя загрузка: ${dt(u.last_dl)}<br><button class="link" data-hist="${esc(u.uid)}" style="margin-top:8px">Загрузки этого пользователя →</button></div></div>`}).join('')||'<div class="empty">Никого не найдено</div>';
   $('umore').classList.toggle('hide',L.length<=ushow);
@@ -334,7 +335,7 @@ async function loadDl(reset){
     if(reset)$('dlist').innerHTML=html||'<div class="empty">Ничего не найдено</div>'; else $('dlist').insertAdjacentHTML('beforeend',html);
     if(s.rows.length)dlast=s.rows[s.rows.length-1].ts;
     const shown=$('dlist').querySelectorAll('.it').length;
-    $('dsum').innerHTML=`<span>Найдено <b>${N(s.total)}</b></span><span style="color:var(--ok)">ок ${N(s.ok)}</span><span style="color:var(--err)">ошибок ${N(s.fail)}</span><span>показано ${N(shown)}</span>`;
+    $('dsum').innerHTML=`<span>Найдено <b>${N(s.total)}</b></span><span style="color:var(--ok)">ок ${N(s.ok)}</span><span style="color:var(--err)">ошибок ${N(s.fail)}</span>${s.refused?`<span>отказов ${N(s.refused)}</span>`:''}<span>показано ${N(shown)}</span>`;
     $('dmore').classList.toggle('hide',shown>=s.total||s.rows.length<40);
   }catch(e){ if(my===dseq&&reset)$('dlist').innerHTML='<div class="empty">Ошибка сети</div>' }
   finally{ if(my===dseq)dbusy=false }
@@ -373,7 +374,11 @@ function go(t,push){
 }
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)});
 $('go-dl').onclick=()=>go('dl'); $('a-rates-card').onclick=()=>go('rates');
-$('go-fails').onclick=()=>{dst='fail';[...$('dst').children].forEach(x=>x.classList.toggle('on',x.dataset.v==='fail'));go('dl')};
+const pick=(id,v,attr)=>[...$(id).querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x.dataset[attr]===v));
+$('k-new-card').onclick=()=>{uf='today';pick('uf','today','f');go('users')};
+$('a-users-card').onclick=()=>{uf='';pick('uf','','f');go('users')};
+$('k-err-card').onclick=()=>{dst='fail';pick('dst','fail','v');go('dl')};
+$('go-fails').onclick=()=>{dst='fail';pick('dst','fail','v');go('dl')};
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;days=+b.dataset.d;localStorage.setItem('lk_days',days);
   [...$('days').children].forEach(x=>x.classList.toggle('on',x===b));loadHome()});
 [...$('days').children].forEach(x=>x.classList.toggle('on',+x.dataset.d===days));
