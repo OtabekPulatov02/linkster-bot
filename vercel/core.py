@@ -1471,6 +1471,45 @@ def recognize_song(path):
     return None
 
 
+def remember_music(url, fmt, mu):
+    """Keep what we learned about a link's song in its file_id cache entry, so a repeat costs nothing."""
+    k = media_key(url, fmt)
+    if not k:
+        return
+    try:
+        e = json.loads((kv_get(k) or {}).get("v") or "null")
+        if e is not None:
+            e["music"] = mu or False
+            kv_set(k, json.dumps(e, ensure_ascii=False))
+    except Exception:
+        pass
+
+
+def song_from_telegram(hit, fmt):
+    """A cached link has no local file: fetch its audio/video back from Telegram (free, up to 20 MB) and
+    listen to it. Returns music or None."""
+    it = (hit.get("items") or [{}])[0]
+    if it.get("t") not in ("audio", "video", "document"):
+        return None
+    f = (tg("getFile", file_id=it["id"]).get("result") or {})
+    if not f.get("file_path") or (f.get("file_size") or 0) > 20 * 2**20:
+        return None
+    work = Path(tempfile.mkdtemp(dir=TMP))
+    try:
+        p = work / ("clip.mp3" if fmt == "mp3" else "clip.mp4")
+        with requests.get(f"https://api.telegram.org/file/bot{TOKEN}/{f['file_path']}", stream=True, timeout=30) as r:
+            r.raise_for_status()
+            with open(p, "wb") as out:
+                for ch in r.iter_content(1 << 16):
+                    out.write(ch)
+        return recognize_song(p)
+    except Exception as e:
+        print("[song] telegram fetch failed:", redact(repr(e))[:150], flush=True)
+        return None
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def offer_song(chat_id, lang, music, how):
     """'Full song' button under a clip whose song we know (from the post's data or by its sound)."""
     if not music or not music.get("title"):
@@ -1680,7 +1719,9 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
                         title=(mu.get("title") or res.get("owner") or "Instagram")[:64], performer=(mu.get("artist") or "")[:64])
             finish(r, out.stat().st_size, "ig direct", cap, head)
             if source == "bot":   # reels carry a clip of a song: offer the whole track
-                offer_song(chat_id, lang, mu if mu.get("title") else recognize_song(out), "ig tag" if mu.get("title") else "ig sound")
+                found = mu if mu.get("title") else recognize_song(out)
+                remember_music(url, fmt, found)
+                offer_song(chat_id, lang, found, "ig tag" if mu.get("title") else "ig sound")
             return True
         if fmt == "mp3":
             tg("sendMessage", chat_id=chat_id, text=tx["photo_only_mp3"])
@@ -1740,6 +1781,14 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             if send_cached(chat_id, hit, hcap):
                 done(hcap)
                 ok_log(None, detail="cache")
+                if source == "bot":
+                    mu = hit.get("music")
+                    if mu is None:                 # cached before songs were recognised: listen once, remember
+                        mu = song_from_telegram(hit, fmt)
+                        remember_music(url, fmt, mu)
+                    h0 = (hit.get("head") or "").lower()
+                    if mu and not (kind == "yt" and mu["title"].lower() in h0 and fmt == "mp3"):
+                        offer_song(chat_id, lang, mu, "cache")
                 return
             SENT.clear()
             kv_set(media_key(url, fmt), "")     # stale file_id: download afresh
@@ -1807,7 +1856,9 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             # a short clip (Shorts, a TikTok re-upload...) with a song behind it: YouTube's own tag, else listen
             mu = ({"title": info["track"], "artist": info.get("artist") or info.get("creator") or ""}
                   if info.get("track") else recognize_song(path))
-            if mu and not (dur >= 90 and mu["title"].lower() in title.lower()):   # not when this IS the song
+            is_song = bool(mu) and dur >= 90 and mu["title"].lower() in title.lower()   # this IS the song
+            remember_music(url, fmt, None if is_song else mu)
+            if mu and not is_song:
                 offer_song(chat_id, lang, mu, "yt tag" if info.get("track") else "yt sound")
     except JobError as e:
         if e.key == "user_blocked":   # not our error: the user blocked the bot mid-download
