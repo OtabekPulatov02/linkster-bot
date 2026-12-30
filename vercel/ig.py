@@ -78,7 +78,7 @@ def _items_from_node(node):
     except Exception:
         pass
     owner = (node.get("owner") or {}).get("username") or ""
-    return {"items": items, "caption": cap, "owner": owner}
+    return {"items": items, "caption": cap, "owner": owner, "music": music_of(node)}
 
 
 def _graphql(s, sc):
@@ -133,6 +133,22 @@ def _best(cands, key="width"):
     return max(cands, key=lambda c: c.get(key) or 0) if cands else None
 
 
+def music_of(m):
+    """The licensed song a reel uses, as {'title', 'artist'}; None for the creator's own sound or no music.
+    API media: clips_metadata.music_info.music_asset_info; web GraphQL: clips_music_attribution_info."""
+    try:
+        cm = m.get("clips_metadata") or {}
+        a = ((cm.get("music_info") or {}).get("music_asset_info") or {})
+        if a.get("title"):
+            return {"title": a["title"].strip(), "artist": (a.get("display_artist") or "").strip()}
+        g = m.get("clips_music_attribution_info") or {}
+        if g.get("song_name") and not g.get("uses_original_audio"):
+            return {"title": g["song_name"].strip(), "artist": (g.get("artist_name") or "").strip()}
+    except Exception:
+        pass
+    return None
+
+
 def _items_from_product(p):
     """Instagram API media item (as yt-dlp receives it) -> items."""
     def one(m):
@@ -151,7 +167,7 @@ def _items_from_product(p):
     kids = p.get("carousel_media") or []
     items = [i for i in (one(m) for m in (kids or [p])) if i]
     return {"items": items, "caption": ((p.get("caption") or {}).get("text") or ""),
-            "owner": ((p.get("user") or {}).get("username") or "")}
+            "owner": ((p.get("user") or {}).get("username") or ""), "music": music_of(p)}
 
 
 def _ytdlp(url, ydl_params):

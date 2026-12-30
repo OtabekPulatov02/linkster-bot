@@ -1436,6 +1436,53 @@ def all_urls(text, limit=5):
     return out
 
 
+SONG_BAD = ("live", "cover", "remix", "slowed", "sped up", "speed up", "karaoke", "instrumental", "8d", "reverb", "nightcore", "1 hour")
+
+
+def pick_song(entries, query):
+    """Best YouTube search hit for a song: 1-12 min long, title words match, the original version
+    preferred over live/cover/remix/slowed uploads (unless the reel used that version)."""
+    q = query.lower()
+    words = [w for w in re.findall(r"\w+", q) if len(w) > 1]
+    best, score = None, -99
+    for i, e in enumerate(entries or []):
+        if not e or not e.get("id"):
+            continue
+        d, t = e.get("duration") or 0, (e.get("title") or "").lower()
+        if d and not 60 <= d <= 720:
+            continue
+        sc = sum(w in t for w in words) * 2 - i * 0.3
+        sc += 2 if any(k in t for k in ("official audio", "audio", "lyric", "official video")) else 0
+        sc -= sum(4 for k in SONG_BAD if k in t and k not in q)
+        if sc > score:
+            best, score = e, sc
+    return best if best and score > 0 else None
+
+
+def run_song(chat_id, msg_id, song, lang, reply_to=None):
+    """'Full song' button: find the track on YouTube by artist and title, then the normal MP3 job."""
+    import yt_dlp
+    tx = T.get(lang, T["ru"])
+    res, err = None, ""
+    for use_proxy in ([False, True] if proxy() else [False]):
+        o = {"quiet": True, "no_warnings": True, "skip_download": True, "extract_flat": "in_playlist"}
+        if use_proxy:
+            o["proxy"] = proxy()
+        try:
+            with yt_dlp.YoutubeDL(o) as y:
+                res = y.extract_info(f"ytsearch8:{song}", download=False)
+            if res and res.get("entries"):
+                break
+        except Exception as e:
+            err = repr(e)[:200]
+    hit = pick_song((res or {}).get("entries"), song)
+    log("song", chat_id, lang=lang, detail=f"{song} -> {hit.get('title') if hit else 'none'} {err}"[:400])
+    if not hit:
+        tg("editMessageText", chat_id=chat_id, message_id=msg_id, text=tx["song_none"].format(song=song[:120]))
+        return
+    run_job(chat_id, msg_id, f"https://www.youtube.com/watch?v={hit['id']}", "mp3", lang, "bot", reply_to)
+
+
 def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
     t0 = time.time()
     REPLY.clear()
@@ -1581,9 +1628,15 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             out = to_mp3(src, work / "audio.mp3", 192)
             status("upload")
             left = max(30, DEADLINE + 25 - (time.time() - t0))
+            mu = res.get("music") or {}
             r = deliver("sendAudio", "audio", out, left, chat_id=chat_id, caption=cap,
-                        title=(res.get("owner") or "Instagram")[:64])
+                        title=(mu.get("title") or res.get("owner") or "Instagram")[:64], performer=(mu.get("artist") or "")[:64])
             finish(r, out.stat().st_size, "ig direct", cap, head)
+            if mu.get("title") and source == "bot":   # reels carry a clip of a licensed song: offer the whole track
+                song = f"{mu['artist']} — {mu['title']}" if mu.get("artist") else mu["title"]
+                lid = link_put("song:" + song, lang)
+                tg("sendMessage", chat_id=chat_id, text=tx["song_offer"].format(song=song[:120]),
+                   reply_markup={"inline_keyboard": [[{"text": tx["song_btn"], "callback_data": f"fs:{lid}"}]]})
             return True
         if fmt == "mp3":
             tg("sendMessage", chat_id=chat_id, text=tx["photo_only_mp3"])

@@ -483,3 +483,11 @@ for _l, _d in _MENU.items():
 T["ru"]["fixed_retry"] = "🛠 Мы исправили ошибку с этим видео. Нажми «Повторить»."
 T["uz"]["fixed_retry"] = "🛠 Bu video bilan bog'liq xatoni tuzatdik. «Qayta urinish» ni bosing."
 T["en"]["fixed_retry"] = "🛠 We fixed the problem with this video. Tap Retry."
+
+# full song from a reel
+T["ru"].update({"song_offer": "🎵 В рилсе только отрывок песни «{song}». Скачать её целиком?", "song_btn": "🎵 Полная песня",
+                "song_none": "😕 Не нашёл эту песню целиком. Попробуй поискать по названию: «{song}»."})
+T["uz"].update({"song_offer": "🎵 Rilsda «{song}» qo'shig'ining bir qismi bor. To'liq yuklab olasizmi?", "song_btn": "🎵 To'liq qo'shiq",
+                "song_none": "😕 Bu qo'shiqni to'liq topa olmadim. Nomi bo'yicha qidirib ko'ring: «{song}»."})
+T["en"].update({"song_offer": "🎵 The reel has only a clip of «{song}». Get the full song?", "song_btn": "🎵 Full song",
+                "song_none": "😕 Couldn't find the full song. Try searching for «{song}»."})

@@ -251,6 +251,20 @@ def handle(u):
             if msg:
                 tg("editMessageText", chat_id=msg["chat"]["id"], message_id=msg["message_id"], text=T[data[5:]]["lang_set"])
             return tg("sendMessage", chat_id=cq["from"]["id"], text=T[data[5:]]["start"], parse_mode="HTML")
+        if data.startswith("fs:") and msg:
+            # 🎵 Full song under a reel's MP3
+            it = core.link_get(data[3:])
+            if not it or not str(it.get("url", "")).startswith("song:"):
+                return tg("answerCallbackQuery", callback_query_id=cq["id"], text=T[lang]["expired"], show_alert=True)
+            tg("answerCallbackQuery", callback_query_id=cq["id"])
+            chat_id = msg["chat"]["id"]
+            tg("editMessageReplyMarkup", chat_id=chat_id, message_id=msg["message_id"], reply_markup={"inline_keyboard": []})
+            st = tg("sendMessage", chat_id=chat_id, text=T[lang]["queue"], reply_to_message_id=msg["message_id"])
+            sid = (st.get("result") or {}).get("message_id")
+            if sid:
+                core.log("link", chat_id, lang=lang, platform="yt", fmt="mp3", source="bot", detail="full song")
+                core.kick_worker({"mode": "song", "chat_id": chat_id, "msg_id": sid, "song": it["url"][5:], "lang": lang})
+            return
         if data.startswith(("m3:", "rt:")) and msg:
             # 🎵 MP3 under a video, or 🔄 Retry under an error: the link is behind a short id
             parts = data.split(":")

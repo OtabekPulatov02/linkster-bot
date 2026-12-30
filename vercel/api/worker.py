@@ -21,6 +21,9 @@ class handler(BaseHTTPRequestHandler):
                 if core.admin_id():
                     core.tg("sendMessage", chat_id=core.admin_id(), text=f"🧹 Кнопки под старыми постами канала убраны: {res}")
                 return
+            if p.get("mode") == "song":
+                core.run_song(p["chat_id"], p["msg_id"], p["song"], p.get("lang", "ru"))
+                return
             if p.get("mode") == "feature_push":
                 print("[feature_push]", core.feature_push(p.get("name") or "groups"))
                 return
