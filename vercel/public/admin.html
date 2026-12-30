@@ -142,7 +142,7 @@ svg text{font-size:10.5px;fill:#74748c;font-weight:600}
   <section id="t-home">
     <h2 style="margin-top:4px">За всё время</h2>
     <div class="kpis">
-      <div class="k tap" id="a-users-card"><small>Пользователей</small><b id="a-users">–</b><span class="dlt" id="a-users-d"></span><em id="a-reach"></em></div>
+      <div class="k tap" id="a-users-card"><small>Пользователей</small><b id="a-users">–</b><span class="dlt" id="a-users-d"></span></div>
       <div class="k"><small>Скачиваний</small><b id="a-dl">–</b><span class="dlt" id="a-dl-d"></span><em id="a-bytes"></em></div>
       <div class="k tap" id="a-rate-card"><small>Успешность</small><b id="a-rate">–</b><span class="dlt" id="a-rate-d"></span><em id="a-avg"></em></div>
       <div class="k tap" id="a-rates-card"><small>Оценка</small><b id="a-rate2">–</b><em id="a-rn"></em></div>
@@ -267,7 +267,7 @@ let S=null, US=[];
 function renderHome(s){
   S=s; US=s.users||[];
   const t=s.totals,td=s.today,tot=t.ok+t.fail,rs=s.ratings_sum||{};
-  $('a-users').textContent=N(t.users); $('a-reach').textContent=t.reach>t.users?'ещё '+N(t.reach-t.users)+' без /start (группы, Business)':'нажали /start';
+  $('a-users').textContent=N(t.users);
   $('a-dl').textContent=N(t.ok); $('a-bytes').textContent=MB(t.bytes);
   $('a-rate').textContent=tot?Math.round(t.ok/tot*100)+'%':'–'; $('a-avg').innerHTML=`<span class="errall">${N(t.fail)} ${t.fail%10===1&&t.fail%100!==11?'ошибка':[2,3,4].includes(t.fail%10)&&![12,13,14].includes(t.fail%100)?'ошибки':'ошибок'} всего</span>`;
   const delta=(id,n,word)=>{const e=$(id);e.className='dlt'+(n?'':' z');e.textContent=n?'+'+N(n)+' '+word:'0 сегодня';};
