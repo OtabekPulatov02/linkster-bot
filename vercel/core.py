@@ -1436,6 +1436,53 @@ def all_urls(text, limit=5):
     return out
 
 
+def recognize_song(path):
+    """Shazam the sound of a file (12 s from the start): {'title', 'artist'} or None. Works on MP3 and MP4.
+    The audio fingerprint is made here; only the fingerprint is sent, never the file."""
+    try:
+        import asyncio, uuid
+        from shazamio_core import Recognizer, SearchParams
+    except Exception as e:
+        print("[song] no recognizer:", repr(e), flush=True)
+        return None
+
+    async def make():
+        return await Recognizer(segment_duration_seconds=12).recognize_path(
+            value=str(path), options=SearchParams(segment_duration_seconds=12))
+    try:
+        sig = asyncio.run(make())
+    except Exception as e:
+        print("[song] signature failed:", repr(e)[:200], flush=True)
+        return None
+    body = {"timezone": sig.timezone, "signature": {"uri": sig.signature.uri, "samplems": sig.signature.samples},
+            "timestamp": sig.timestamp, "context": {}, "geolocation": {}}
+    url = (f"https://amp.shazam.com/discovery/v5/en/US/iphone/-/tag/{str(uuid.uuid4()).upper()}/{str(uuid.uuid4()).upper()}"
+           "?sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&hubv5minorversion=v5.1&hidelb=true&video=v3")
+    hdr = {"X-Shazam-Platform": "IPHONE", "X-Shazam-AppVersion": "14.1.0", "Accept": "*/*", "Accept-Language": "en",
+           "User-Agent": "Shazam/3685 CFNetwork/1197 Darwin/20.0.0"}
+    for px in ([None, proxy()] if proxy() else [None]):
+        try:
+            r = requests.post(url, json=body, headers=hdr, timeout=10, proxies={"http": px, "https": px} if px else None)
+            if r.status_code == 200:
+                t = (r.json() or {}).get("track") or {}
+                return {"title": t["title"].strip(), "artist": (t.get("subtitle") or "").strip()} if t.get("title") else None
+        except Exception as e:
+            print("[song] request failed:", repr(e)[:150], flush=True)
+    return None
+
+
+def offer_song(chat_id, lang, music, how):
+    """'Full song' button under a clip whose song we know (from the post's data or by its sound)."""
+    if not music or not music.get("title"):
+        return
+    tx = T.get(lang, T["ru"])
+    song = f"{music['artist']} — {music['title']}" if music.get("artist") else music["title"]
+    lid = link_put("song:" + song, lang)
+    tg("sendMessage", chat_id=chat_id, text=tx["song_offer"].format(song=song[:120]),
+       reply_markup={"inline_keyboard": [[{"text": tx["song_btn"], "callback_data": f"fs:{lid}"}]]})
+    log("song_offer", chat_id, lang=lang, detail=f"{how}: {song}"[:300])
+
+
 SONG_BAD = ("live", "cover", "remix", "slowed", "sped up", "speed up", "karaoke", "instrumental", "8d", "reverb", "nightcore", "1 hour")
 
 
@@ -1632,11 +1679,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             r = deliver("sendAudio", "audio", out, left, chat_id=chat_id, caption=cap,
                         title=(mu.get("title") or res.get("owner") or "Instagram")[:64], performer=(mu.get("artist") or "")[:64])
             finish(r, out.stat().st_size, "ig direct", cap, head)
-            if mu.get("title") and source == "bot":   # reels carry a clip of a licensed song: offer the whole track
-                song = f"{mu['artist']} — {mu['title']}" if mu.get("artist") else mu["title"]
-                lid = link_put("song:" + song, lang)
-                tg("sendMessage", chat_id=chat_id, text=tx["song_offer"].format(song=song[:120]),
-                   reply_markup={"inline_keyboard": [[{"text": tx["song_btn"], "callback_data": f"fs:{lid}"}]]})
+            if source == "bot":   # reels carry a clip of a song: offer the whole track
+                offer_song(chat_id, lang, mu if mu.get("title") else recognize_song(out), "ig tag" if mu.get("title") else "ig sound")
             return True
         if fmt == "mp3":
             tg("sendMessage", chat_id=chat_id, text=tx["photo_only_mp3"])
@@ -1646,6 +1690,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             cache_put(url, fmt, head)
             done(cap)
             ok_log(None, detail=f"ig by url: {len(items)} item(s)")
+            if source == "bot" and vids:
+                offer_song(chat_id, lang, res.get("music"), "ig tag")
             return True
         if sent == "partial":   # some albums went out; do not resend them
             raise JobError("fail", detail="ig by url: only part of the album was accepted")
@@ -1680,6 +1726,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         left = max(30, DEADLINE + 25 - (time.time() - t0))
         r = send_media(chat_id, files, cap, left)
         finish(r, total, f"ig direct: {len(files)} item(s)", cap, head)
+        if source == "bot":
+            offer_song(chat_id, lang, res.get("music"), "ig tag")
         return True
 
     ig_errs = []
@@ -1755,6 +1803,12 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             r = deliver("sendVideo", "video", path, left, chat_id=chat_id, caption=cap, supports_streaming="true",
                         duration=dur, width=info.get("width") or "", height=info.get("height") or "")
         finish(r, path.stat().st_size, note, cap, title)
+        if source == "bot" and dur and dur <= 240:
+            # a short clip (Shorts, a TikTok re-upload...) with a song behind it: YouTube's own tag, else listen
+            mu = ({"title": info["track"], "artist": info.get("artist") or info.get("creator") or ""}
+                  if info.get("track") else recognize_song(path))
+            if mu and not (dur >= 90 and mu["title"].lower() in title.lower()):   # not when this IS the song
+                offer_song(chat_id, lang, mu, "yt tag" if info.get("track") else "yt sound")
     except JobError as e:
         if e.key == "user_blocked":   # not our error: the user blocked the bot mid-download
             log("user_blocked", chat_id, lang=lang, platform=kind, source=source, detail=e.detail)
