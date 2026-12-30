@@ -416,8 +416,9 @@ def pick_fitting(item, limit, proxy=None):
     for a in alts:
         n = remote_size(a["url"], proxy)
         if n is not None and n <= limit:
-            return {**item, **a}
-    return {**item, **alts[-1]}        # nothing fits: the smallest one, then the shrink step
+            return {**item, **a, "size": n}
+    n = remote_size(alts[-1]["url"], proxy)
+    return {**item, **alts[-1], "size": n}   # nothing fits: the smallest one, sent in parts
 
 
 def download(item, path, max_bytes, proxy=None):

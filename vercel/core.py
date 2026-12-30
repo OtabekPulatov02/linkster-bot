@@ -1,4 +1,5 @@
 """Linkster serverless core: Telegram helpers + yt-dlp download with fallbacks. No state is kept."""
+import math
 import sys
 import base64, hashlib, http.client, json, os, re, shutil, stat, subprocess, tempfile, time
 from pathlib import Path
@@ -213,10 +214,51 @@ def tg_upload(method, field, path: Path, timeout=200, **data):
     return j
 
 
+SPLIT_MAX = 200 * 1024 * 1024     # bigger videos are cut into parts of up to 48 MB (the bot API caps a file at 50 MB)
+PART_MAX = 48 * 1024 * 1024
+
+
+def send_video_parts(chat_id, src: Path, caption, deadline):
+    """Telegram won't take a bot file over 50 MB, so a long video goes out as 2-4 parts, cut without
+    re-encoding (seconds, full quality). One part exists on disk at a time: cut, upload, delete."""
+    dur = media_duration(src)
+    size = src.stat().st_size
+    n = max(2, math.ceil(size / (PART_MAX * 0.9)))
+    if not dur or n > 5:
+        raise JobError("too_big", detail=f"split: {size >> 20} MB / {dur:.0f}s")
+    seg, last = dur / n, {"ok": False}
+    for i in range(n):
+        part = src.with_name(f"{src.stem}_p{i + 1}.mp4")
+        cmd = [ffmpeg(), "-y", "-ss", f"{i * seg:.2f}", "-i", str(src), "-t", f"{seg:.2f}", "-c", "copy",
+               "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(part)]
+        subprocess.run(cmd, capture_output=True, timeout=60)
+        if not part.exists() or part.stat().st_size > MAX_BYTES:
+            part.unlink(missing_ok=True)
+            raise JobError("too_big", detail=f"split: part {i + 1} over the limit")
+        cap = f"{caption}\n\n▶️ {i + 1}/{n}".strip() if i == 0 else f"▶️ {i + 1}/{n}"
+        left = deadline - time.time()
+        if left < 20:
+            raise JobError("tg_timeout", detail=f"split: no time left at part {i + 1}/{n}")
+        last = tg_upload("sendVideo", "video", part, timeout=min(left, 110), chat_id=chat_id, caption=cap,
+                         supports_streaming="true")
+        part.unlink(missing_ok=True)
+        if not last.get("ok") and not last.get("uncertain"):
+            raise JobError("fail", detail=f"split: part {i + 1} not accepted: {str(last)[:150]}")
+    return last
+
+
 def send_media(chat_id, files, caption, timeout):
-    """files: [(Path, 'photo'|'video')]. One file -> sendPhoto/sendVideo; more -> albums of 10.
-    Returns the last Telegram result; 'uncertain' results count as delivered."""
+    """files: [(Path, 'photo'|'video'|'bigvideo')]. One file -> sendPhoto/sendVideo; more -> albums of 10.
+    'bigvideo' (over 50 MB) goes out in parts. Returns the last Telegram result; 'uncertain' counts as delivered."""
     last = {"ok": True}
+    if any(t == "bigvideo" for _, t in files) or sum(p.stat().st_size for p, _ in files) > MAX_BYTES:
+        # one by one: a big video in parts, and no upload request ever carries more than one file's limit
+        end = time.time() + timeout
+        for i, (p, t) in enumerate(files):
+            cap = caption if i == 0 else ""
+            last = (send_video_parts(chat_id, p, cap, end) if t == "bigvideo"
+                    else send_media(chat_id, [(p, t)], cap, max(20, end - time.time())))
+        return last
     if len(files) == 1:
         p, t = files[0]
         if t == "photo":
@@ -1557,11 +1599,14 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             try:
                 if it["type"] == "video":
                     it = ig.pick_fitting(it, int(MAX_BYTES * 0.97), proxy())
-                    n_bytes = ig.download(it, p, 300 * 1024 * 1024, proxy())
-                    if n_bytes > MAX_BYTES:   # long reel: squeeze it under the bot limit instead of failing
-                        p = shrink_video(p, work / f"ig_{n:02d}_s.mp4",
-                                         budget=max(30, DEADLINE - 40 - (time.time() - t0)))
-                        n_bytes = p.stat().st_size
+                    if it.get("size") and it["size"] > SPLIT_MAX:
+                        raise JobError("too_big", detail=f"ig: {it['size'] >> 20} MB")   # don't even download it
+                    disk_guard(min(it.get("size") or SPLIT_MAX, SPLIT_MAX) + PART_MAX)
+                    n_bytes = ig.download(it, p, SPLIT_MAX, proxy())
+                    if n_bytes > MAX_BYTES:
+                        # over Telegram's 50 MB: sent in parts at full quality (fast, no re-encode)
+                        files.append((p, "bigvideo")); total += n_bytes
+                        continue
                     total += n_bytes
                 else:
                     total += ig.download(it, p, 10 * 1024 * 1024, proxy())
