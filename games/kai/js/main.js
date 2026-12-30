@@ -66,7 +66,9 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kai_' 
   set(k, v) { try { localStorage.setItem('kai_' + k, JSON.stringify(v)); } catch (e) {} } };
 let coins = store.get('coins', 0);
 const prog = store.get('stars', {});          // mission id -> best stars (0..3)
-const unlocked = (m) => { const i = MISSIONS.indexOf(m); return i === 0 || (prog[MISSIONS[i - 1].id] || 0) > 0 || q0.has('all'); };
+// the owner's Telegram accounts get every mission open (unlocking is cosmetic: nothing to protect)
+const OWNER = [282951834, 8651998786].includes(tg?.initDataUnsafe?.user?.id);
+const unlocked = (m) => { const i = MISSIONS.indexOf(m); return i === 0 || (prog[MISSIONS[i - 1].id] || 0) > 0 || q0.has('all') || OWNER; };
 const q0 = new URLSearchParams(location.search);
 const showCoins = () => { $('coins').textContent = coins; };
 showCoins();
