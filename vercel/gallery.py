@@ -2,7 +2,7 @@
 Tumblr, Bluesky, Imgur… Used when yt-dlp finds no video (or first, for X, where the fxtwitter API also sees
 sensitive posts). Every media URL must come from that site's own CDN: a parsed answer can never make the bot
 fetch or forward something else."""
-import json, re, subprocess, sys
+import json, re
 from urllib.parse import urlparse
 import requests
 
@@ -102,22 +102,27 @@ def _og(url, kind, proxy):
 
 
 def _gdl(url, proxy, cookies=None):
-    """gallery-dl in "print URLs" mode: it knows albums on Reddit, Tumblr, Bluesky, Imgur, VK, TikTok photos…"""
-    cmd = [sys.executable, "-m", "gallery_dl", "-g", "--range", "1-10", "-o", "videos=true"]
+    """gallery-dl, in-process, in "collect URLs" mode: albums on Reddit, Tumblr, Bluesky, Imgur, VK, TikTok photos…"""
+    from gallery_dl import config, job
+    config.clear()
+    config.set(("extractor",), "image-range", "1-10")
+    config.set(("extractor",), "timeout", 20)
+    config.set(("extractor",), "videos", True)
     if proxy:
-        cmd += ["--proxy", proxy]
+        config.set(("extractor",), "proxy", proxy)
     if cookies:
-        cmd += ["--cookies", cookies]
-    try:
-        out = subprocess.run(cmd + [url], capture_output=True, text=True, timeout=40).stdout
-    except Exception:
-        return None
-    urls = [u.strip().lstrip("| ") for u in out.splitlines() if u.strip().lstrip("| ").startswith("https://")]
-    items = []
-    for u in urls:
-        if "ytdl:" in u:
-            continue
-        items.append({"type": "video" if VID.search(u) else "photo", "url": u})
+        config.set(("extractor",), "cookies", cookies)
+
+    class Collect(job.UrlJob):
+        def __init__(self, u):
+            super().__init__(u); self.found = []
+
+        def handle_url(self, u, kwdict=None):
+            self.found.append(u)
+
+    j = Collect(url)
+    j.run()
+    items = [{"type": "video" if VID.search(u) else "photo", "url": u} for u in j.found if u.startswith("https://")]
     return {"items": items, "caption": ""}
 
 
