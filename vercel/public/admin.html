@@ -60,6 +60,7 @@ button{cursor:pointer;border:0;background:none}
 /* cards */
 h2{font-size:15px;font-weight:800;margin:18px 2px 9px;display:flex;justify-content:space-between;align-items:baseline}
 h2 small{color:var(--muted);font-size:12px;font-weight:600}
+.dlt{display:block;font-size:12px;font-weight:700;margin:2px 0 1px;color:#3ddc84}.dlt.z{color:var(--mut,#8e95a8);font-weight:600}.dlt.dn{color:#ff6b6b}
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
 @media(min-width:760px){.kpis{grid-template-columns:repeat(4,1fr)}}
 .k{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px}
@@ -147,9 +148,9 @@ svg text{font-size:10.5px;fill:#74748c;font-weight:600}
     </div>
     <h2>За всё время</h2>
     <div class="kpis">
-      <div class="k tap" id="a-users-card"><small>Пользователей</small><b id="a-users">–</b><em id="a-reach"></em></div>
-      <div class="k"><small>Скачиваний</small><b id="a-dl">–</b><em id="a-bytes"></em></div>
-      <div class="k"><small>Успешность</small><b id="a-rate">–</b><em id="a-avg"></em></div>
+      <div class="k tap" id="a-users-card"><small>Пользователей</small><b id="a-users">–</b><span class="dlt" id="a-users-d"></span><em id="a-reach"></em></div>
+      <div class="k"><small>Скачиваний</small><b id="a-dl">–</b><span class="dlt" id="a-dl-d"></span><em id="a-bytes"></em></div>
+      <div class="k"><small>Успешность</small><b id="a-rate">–</b><span class="dlt" id="a-rate-d"></span><em id="a-avg"></em></div>
       <div class="k tap" id="a-rates-card"><small>Оценка</small><b id="a-rate2">–</b><em id="a-rn"></em></div>
     </div>
     <h2 style="align-items:center">Динамика <div class="seg" id="days"><button data-d="7">7 дн</button><button data-d="14">14 дн</button><button data-d="30">30 дн</button></div></h2>
@@ -280,6 +281,11 @@ function renderHome(s){
   $('a-users').textContent=N(t.users); $('a-reach').textContent=t.reach>t.users?'ещё '+N(t.reach-t.users)+' без /start (группы, Business)':'нажали /start';
   $('a-dl').textContent=N(t.ok); $('a-bytes').textContent=MB(t.bytes);
   $('a-rate').textContent=tot?Math.round(t.ok/tot*100)+'%':'–'; $('a-avg').textContent='в среднем '+(t.avg_ms/1000).toFixed(1)+' с';
+  const delta=(id,n,word)=>{const e=$(id);e.className='dlt'+(n?'':' z');e.textContent=n?'+'+N(n)+' '+word:'0 сегодня';};
+  delta('a-users-d',td.new_users,'сегодня'); delta('a-dl-d',td.ok,'сегодня');
+  { const tt=td.ok+td.fail, r=tt?Math.round(td.ok/tt*100):null, all=tot?Math.round(t.ok/tot*100):null, e=$('a-rate-d');
+    if(r===null){e.className='dlt z';e.textContent='сегодня загрузок нет';}
+    else{const d=r-all;e.className='dlt'+(d<0?' dn':d===0?' z':'');e.textContent=`сегодня ${r}% (${d>0?'+':''}${d})`;} }
   $('a-rate2').textContent=rs.avg?rs.avg.toFixed(1)+' ★':'–'; $('a-rn').textContent=rs.n?N(rs.n)+' оценок':'пока нет';
   $('ch1n').textContent=N(s.daily.reduce((a,x)=>a+x.ok,0));
   stacked('ch1',s.daily); line('ch2',s.daily);
