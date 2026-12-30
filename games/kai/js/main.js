@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { renderer, setScene, render, resize, envTex, makeSky, canvasTex, shadowSun } from './engine.js';
 import { preloadHero, makeHero3D, updateHero3D } from './hero3d.js';
 import { preloadProps } from './props.js';
+import { preloadEnemies } from './actors.js';
 import { CHAPTERS, MISSIONS, SPEAKERS } from './story.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,13 +15,13 @@ const haptic = (k = 'light') => { if (!inTG) return; try { k === 'err' ? tg.Hapt
 const code = (tg?.initDataUnsafe?.user?.language_code || navigator.language || 'ru').slice(0, 2);
 const LANG = ['ru', 'uz', 'en'].includes(code) ? code : (['kk', 'ky', 'tg', 'be', 'uk'].includes(code) ? 'ru' : 'en');
 const TX = {
-  ru: { tag: '24 игры, 1 герой', coins: 'Монеты', title: 'Кай', sub: "Neon Bay '86. Акт I: 3 главы, 9 миссий.",
+  ru: { tag: '24 игры, 1 герой', coins: 'Монеты', title: 'Кай', sub: "Neon Bay '86. Акты I–II: 6 глав, 18 миссий.",
     chapter: 'Глава', mission: 'Миссия', next: 'Дальше', skip: 'Пропустить', go: 'В бой', locked: 'Сначала пройди прошлую миссию', win: 'Миссия выполнена', fail: 'Миссия провалена', reward: 'Награда', nextM: 'Следующая миссия', story: 'Сюжет',
     worlds: 'Миры', play: 'Играть', soon: 'Скоро', score: 'Очки', again: 'Ещё раз', hub: 'Все миры', over: 'Игра окончена', best: 'Рекорд', newBest: 'Новый рекорд!', soonT: 'В разработке.' },
-  uz: { tag: "24 o'yin, 1 qahramon", coins: 'Tangalar', title: 'Kay', sub: "Neon Bay '86. I akt: 3 bob, 9 topshiriq.",
+  uz: { tag: "24 o'yin, 1 qahramon", coins: 'Tangalar', title: 'Kay', sub: "Neon Bay '86. I–II aktlar: 6 bob, 18 topshiriq.",
     chapter: 'Bob', mission: 'Topshiriq', next: 'Keyingi', skip: "O'tkazib yuborish", go: 'Jangga', locked: "Avval oldingi topshiriqni o'ting", win: 'Topshiriq bajarildi', fail: 'Topshiriq bajarilmadi', reward: 'Mukofot', nextM: 'Keyingi topshiriq', story: 'Syujet',
     worlds: 'Olamlar', play: "O'ynash", soon: 'Tez orada', score: 'Ochko', again: 'Yana', hub: 'Barcha olamlar', over: "O'yin tugadi", best: 'Rekord', newBest: 'Yangi rekord!', soonT: 'Ishlab chiqilmoqda.' },
-  en: { tag: '24 games, 1 hero', coins: 'Coins', title: 'Kai', sub: "Neon Bay '86. Act I: 3 chapters, 9 missions.",
+  en: { tag: '24 games, 1 hero', coins: 'Coins', title: 'Kai', sub: "Neon Bay '86. Acts I–II: 6 chapters, 18 missions.",
     chapter: 'Chapter', mission: 'Mission', next: 'Next', skip: 'Skip', go: 'Go', locked: 'Finish the previous mission first', win: 'Mission complete', fail: 'Mission failed', reward: 'Reward', nextM: 'Next mission', story: 'Story',
     worlds: 'Worlds', play: 'Play', soon: 'Soon', score: 'Score', again: 'Again', hub: 'All worlds', over: 'Game over', best: 'Best', newBest: 'New best!', soonT: 'In development.' },
 };
@@ -30,12 +31,12 @@ document.querySelectorAll('[data-t]').forEach(el => { el.textContent = T[el.data
 const G = (ru, uz, en) => ({ ru, uz, en })[LANG];
 // one line per world: what Kai does there and the core mechanic (plain, no hype)
 const W = (id, ic, n, p, live = false) => ({ id, ic, name: G(...n), pitch: G(...p), live });
-const WORLDS = [
+const WORLDS_RAW = [
   W('c1', '🏎️', ['Ночная погоня', 'Tungi quvlash', 'Night Chase'], ['', '', ''], true),
   W('c2', '🎯', ['Осада крыши', 'Tom qamali', 'Rooftop Siege'], ['', '', ''], true),
   W('c3', '🏃', ['Бегство по эстакаде', 'Estakadada qochish', 'Causeway Escape'], ['', '', ''], true),
   W(0, '🎬', ['Сюжетный экшн', 'Syujetli ekshn', 'Story Action'], ['Кай ищет пропавшего брата в портовом городе. 8 глав, погони, выбор в диалогах меняет финал.', "Kay port shahrida yo'qolgan akasini qidiradi. 8 bob, quvlashlar, dialogdagi tanlov finalni o'zgartiradi.", 'Kai searches a port city for his missing brother. 8 chapters, chases, dialogue choices change the ending.']),
-  W(0, '🥊', ['Боёвка', 'Jang', 'Brawler'], ['Уличные бои один на один: связки ударов, блок, уклон свайпом. 30 соперников, у каждого свой стиль.', "Ko'chada yakkama-yakka jang: zarbalar, blok, svayp bilan chetlanish. 30 raqib.", 'One-on-one street fights: combos, block, swipe to dodge. 30 rivals, each with a style.']),
+  W('c4', '🥊', ['Уличные бои', "Ko'cha janglari", 'Street Fights'], ['', '', ''], true),
   W(0, '🪂', ['Вингсьют', 'Vingsyut', 'Wingsuit'], ['Прыжок с горы и полёт через кольца между скал. Наклон телефона — руль.', "Tog'dan sakrab, qoyalar orasidagi halqalardan uchish. Telefonni egish — rul.", 'Jump off a mountain and fly through rings between cliffs. Tilt the phone to steer.']),
   W(0, '🧗', ['Паркур', 'Parkur', 'Parkour'], ['Крыши, стены и краны. Прыжки по таймингу, бег по стене, сальто за очки.', "Tomlar, devorlar, kranlar. Vaqtida sakrash, devorda yugurish, saltolar.", 'Roofs, walls and cranes. Timed jumps, wall runs, flips for points.']),
   W(0, '🔭', ['Снайпер', 'Snayper', 'Sniper'], ['Один выстрел на задание: учитывай ветер и расстояние, цель видна 3 секунды.', "Har topshiriqqa bitta o'q: shamol va masofani hisobga oling, nishon 3 soniya ko'rinadi.", 'One shot per mission: read wind and range, the target shows for 3 seconds.']),
@@ -43,9 +44,9 @@ const WORLDS = [
   W(0, '⚽', ['Футбол', 'Futbol', 'Football'], ['Пенальти и штрафные. Свайп задаёт силу и подкрутку, вратарь запоминает твои удары.', "Penalti va jarima zarbalari. Svayp kuch va aylanishni beradi, darvozabon zarbalaringizni eslaydi.", 'Penalties and free kicks. Swipe sets power and curl; the keeper learns your shots.']),
   W(0, '🏀', ['Баскетбол', 'Basketbol', 'Basketball'], ['Броски с разных точек на время. После серии попаданий открывается данк.', "Turli nuqtalardan vaqtga otish. Ketma-ket tushirsangiz, dank ochiladi.", 'Timed shots from different spots. A streak unlocks the dunk.']),
   W(0, '🛹', ['Скейт', 'Skeyt', 'Skate'], ['Скейтпарк: олли, кикфлипы, слайды по перилам. Трюки складываются в комбо.', "Skeytpark: olli, kikflip, panjara bo'ylab sirpanish. Tryuklar kombo bo'ladi.", 'A skatepark: ollies, kickflips, rail slides. Tricks chain into combos.']),
-  W(0, '💨', ['Дрифт', 'Drift', 'Drift'], ['Горный серпантин ночью. Держи занос как можно дольше и не задень отбойник.', "Tungi tog' yo'li. Zanosni iloji boricha uzoq ushlang, to'siqqa tegmang.", 'A mountain pass at night. Hold the drift as long as you can without touching the rail.']),
+  W('c6', '💨', ['Серпантин', 'Serpantin', 'The Serpentine'], ['', '', ''], true),
   W(0, '🏍️', ['Мотокросс', 'Motokross', 'Motocross'], ['Пустыня и трамплины. Баланс наклоном, приземляйся на оба колеса.', "Cho'l va tramplinlar. Muvozanat egish bilan, ikki g'ildirakka qo'ning.", 'Desert jumps. Balance by tilting, land on both wheels.']),
-  W(0, '🕶️', ['Стелс', 'Stels', 'Stealth'], ['Пробраться в офис корпорации: тени, камеры с зоной обзора, отвлечение охраны.', "Korporatsiya ofisiga kirish: soyalar, kameralar, qo'riqchini chalg'itish.", 'Sneak into a corporate office: shadows, camera cones, distracting guards.']),
+  W('c5', '🕶️', ['Склад', 'Ombor', 'The Warehouse'], ['', '', ''], true),
   W(0, '🚀', ['Космос', 'Kosmos', 'Space'], ['Челнок, поле астероидов и ручная стыковка со станцией.', "Kema, asteroidlar maydoni va stansiyaga qo'lda ulanish.", 'A shuttle, an asteroid field and a manual docking with the station.']),
   W(0, '☕', ['Кофейня', 'Qahvaxona', 'Coffee Shop'], ['Симулятор: заказы, рецепты, ремонт зала, найм бариста.', "Simulyator: buyurtmalar, retseptlar, zalni ta'mirlash, barista yollash.", 'A sim: orders, recipes, renovating the room, hiring baristas.']),
   W(0, '🏝️', ['Выживание', 'Omon qolish', 'Survival'], ['Остров после крушения: вода, огонь, укрытие, крафт из обломков, день и ночь.', "Halokatdan keyingi orol: suv, olov, boshpana, siniqlardan hunarmandchilik.", 'An island after a crash: water, fire, shelter, crafting from wreckage, day and night.']),
@@ -56,6 +57,8 @@ const WORLDS = [
   W(0, '🧩', ['Головоломки', 'Boshqotirma', 'Puzzles'], ['Комнаты-механизмы: поворачивай зеркала и двигай платформы, чтобы довести луч до двери.', "Mexanizm xonalar: nurni eshikka yetkazish uchun ko'zgu va platformalarni suring.", 'Machine rooms: turn mirrors and move platforms to guide a beam to the door.']),
   W(0, '🏙️', ['Песочница', 'Sandbox', 'Sandbox'], ['Свой район: строй дома, расставляй машины и прохожих, зови друзей по ссылке.', "O'z mahallangiz: uylar quring, mashina va odamlarni joylang, do'stlarni havola orqali chaqiring.", 'Your own district: build houses, place cars and people, invite friends by link.']),
 ];
+
+const WORLDS = [...WORLDS_RAW.filter(w => w.live).sort((a, b) => a.id.localeCompare(b.id)), ...WORLDS_RAW.filter(w => !w.live)];
 
 // ---- storage (best scores, coins); may be unavailable in some webviews
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kai_' + k)) ?? d; } catch (e) { return d; } },
@@ -216,9 +219,12 @@ function result(ok, stars, score, gain) {
   buildCards();
 }
 
-const loaders = { race: () => import('./race.js'), shooter: () => import('./shooter.js'), runner: () => import('./runner.js') };
+const loaders = { race: () => import('./race.js'), shooter: () => import('./shooter.js'), runner: () => import('./runner.js'),
+  brawl: () => import('./brawl.js'), stealth: () => import('./stealth.js'), drift: () => import('./drift.js') };
 async function startGame(id, m) {
   mission = m || MISSIONS.find(x => x.game === id);
+  const need = id === 'brawl' ? [mission.rival] : id === 'stealth' ? ['bull', 'wasp'] : [];
+  if (need.length) { $('loader2').classList.remove('hide'); await preloadEnemies(need); $('loader2').classList.add('hide'); }
   const modl = await loaders[id]();
   current?.dispose?.();
   for (const k of ['bar', 'bar2', 'obj', 'ability']) $(k).classList.add('hide');

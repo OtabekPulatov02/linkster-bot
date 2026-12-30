@@ -93,3 +93,4 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .btn.link{background:none;border:0;margin-top:10px;color:var(--mut);font-weight:600;flex:none;width:100%}
 .card .chap{position:absolute;right:8px;top:8px;font-size:9px;color:#ffd166;font-weight:800}
 .ms .st .off{color:rgba(255,255,255,.15)}
+#loader2{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,6,10,.6);z-index:30}#loader2 .ring{width:54px;height:54px;border-radius:50%;border:3px solid rgba(255,255,255,.1);border-top-color:var(--acc);animation:sp 1s linear infinite}

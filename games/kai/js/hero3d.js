@@ -38,7 +38,11 @@ const ALIAS = { Hips: 'pelvis', Spine: 'spine_01', Spine1: 'spine_02', Spine2: '
   LeftArm: 'upperarm_l', RightArm: 'upperarm_r', LeftForeArm: 'lowerarm_l', RightForeArm: 'lowerarm_r', LeftHand: 'hand_l', RightHand: 'hand_r',
   LeftUpLeg: 'thigh_l', RightUpLeg: 'thigh_r', LeftLeg: 'calf_l', RightLeg: 'calf_r', LeftFoot: 'foot_l', RightFoot: 'foot_r' };
 const BASE_FOR = { idle: 'idle', run: 'run', walk: 'walk', sprint: 'sprint', jump: 'fall_loop', drive: 'idle', aim: 'idle', slide: 'run', wave: 'idle',
-  punch: 'punch', kick: 'kick', dodge: 'dodge', win: 'fist_pump', dance: 'dance_robot', flex: 'flex_muscles', crouch: 'crouch' };
+  punch: 'punch', kick: 'kick', dodge: 'dodge', win: 'fist_pump', dance: 'dance_robot', flex: 'flex_muscles', crouch: 'crouch',
+  block: 'block', sneak: 'crouch_walk', land: 'land_hard', disco: 'dance_disco', chest: 'chest_pound', peace: 'peace_sign', back: 'walk_back' };
+
+export const heroClips = () => base.clips;
+export const heroScene = () => base.scene;
 
 export function makeHero3D() {
   if (!base) throw new Error('preloadHero() first');
