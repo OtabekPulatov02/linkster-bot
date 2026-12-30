@@ -281,5 +281,6 @@ setTimeout(() => { $('loader').style.opacity = 0; setTimeout(() => $('loader').r
 const q = new URLSearchParams(location.search);
 const want = q.get('mission') || q.get('game') || tg?.initDataUnsafe?.start_param;
 const wm = MISSIONS.find(m => m.id === want) || MISSIONS.find(m => m.game === want);
-if (wm) { if (q.has('nobrief')) startGame(wm.game, wm); else startMission(wm); }
+if (wm) { if (q.has('nobrief')) startGame(wm.game, wm); else if (unlocked(wm)) startMission(wm); else openChapter(wm.ch); }
+else if (CHAPTERS.some(c => c.id === (q.get('chapter') || want))) openChapter(q.get('chapter') || want);
 window.__kai = { startGame, startMission, toHub, api, hub, MISSIONS };
