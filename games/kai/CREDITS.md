@@ -6,4 +6,5 @@
 - Animations (idle, walk, run, sprint, strafes, crouch, jumps, falls, landings, guard, punch, kick, dodge,
   fist pump, flex, robot dance): **Moveset Free** by NoMicro Studio, content licensed **CC BY 4.0**
   (https://creativecommons.org/licenses/by/4.0/) - https://moveset3d.com. Finger poses adjusted for Kai.
+- Car, drones, the Harpy boss, cassette, jammer pylon and palm (`models/props.glb`): modelled for KAI in Blender 5.3.
 - Engine: three.js r170 (MIT), loaded from jsDelivr.

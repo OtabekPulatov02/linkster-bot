@@ -41,20 +41,46 @@
 <section id="hud" class="hide">
   <button id="back" class="icon" aria-label="back">✕</button>
   <div class="stats"><div><small data-t="score"></small><b id="score">0</b></div><div id="extra"></div></div>
+  <div id="obj" class="obj hide"><b id="objT"></b><div class="ob"><i id="objP"></i></div></div>
   <div id="hint" class="hint"></div>
   <div id="bar" class="hp hide"><i></i></div>
+  <div id="bar2" class="hp hp2 hide"><i></i><span></span></div>
+  <button id="ability" class="ability hide"><i></i><span></span></button>
 </section>
 
 <!-- result -->
 <section id="over" class="hide">
   <div class="card-over">
     <h3 id="overTitle"></h3>
+    <div class="stars" id="overStars"></div>
     <div class="big" id="overScore">0</div>
     <div class="sm" id="overBest"></div>
     <div class="row">
-      <button id="again" class="btn primary" data-t="again"></button>
-      <button id="toHub" class="btn" data-t="hub"></button>
+      <button id="next" class="btn primary hide"></button>
+      <button id="again" class="btn" data-t="again"></button>
     </div>
+    <button id="toHub" class="btn link" data-t="hub"></button>
+  </div>
+</section>
+
+<!-- chapter: missions list -->
+<section id="chapter" class="hide">
+  <div class="ch-card">
+    <button id="chClose" class="icon x">✕</button>
+    <div class="ch-ic" id="chIc"></div>
+    <h3 id="chTitle"></h3>
+    <p id="chBlurb"></p>
+    <div id="chList" class="ch-list"></div>
+  </div>
+</section>
+
+<!-- briefing / dialogue -->
+<section id="brief" class="hide">
+  <div class="dlg">
+    <div class="who"><span id="dlgIc"></span><b id="dlgName"></b><small id="dlgStep"></small></div>
+    <p id="dlgText"></p>
+    <div id="dlgGoal" class="goal hide"></div>
+    <div class="row"><button id="dlgSkip" class="btn"></button><button id="dlgNext" class="btn primary"></button></div>
   </div>
 </section>
 

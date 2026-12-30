@@ -1,0 +1,87 @@
+// "Neon Bay '86" - Act I. Chapters map to the three playable worlds; each has three missions.
+// Text is plain and short: who speaks, what happens, what to do.
+export const SPEAKERS = {
+  mira: { ic: '🎧', ru: 'Мира', uz: 'Mira', en: 'Mira', color: '#00e5ff' },
+  viper: { ic: '🐍', ru: 'Вайпер', uz: 'Vayper', en: 'Viper', color: '#ff3d6e' },
+  kai: { ic: '🕶️', ru: 'Кай', uz: 'Kay', en: 'Kai', color: '#ff8a2a' },
+};
+
+const t = (ru, uz, en) => ({ ru, uz, en });
+
+export const CHAPTERS = [
+  { id: 'c1', game: 'race', ic: '🏎️', title: t('Глава 1. Ночная погоня', '1-bob. Tungi quvlash', 'Chapter 1. Night Chase'),
+    blurb: t('Синдикат «Чёрный сигнал» вывез из порта ключ от городской сети. Догони курьера.',
+      "«Qora signal» sindikati portdan shahar tarmog'ining kalitini olib ketdi. Kuryerga yeting.",
+      'The Black Signal syndicate smuggled the city grid key out of the port. Catch the courier.') },
+  { id: 'c2', game: 'shooter', ic: '🎯', title: t('Глава 2. Осада крыши', '2-bob. Tom qamali', 'Chapter 2. Rooftop Siege'),
+    blurb: t('Мира взламывает ключ на крыше. Дроны синдиката уже летят.',
+      "Mira tomda kalitni buzmoqda. Sindikat dronlari uchib kelmoqda.",
+      'Mira cracks the key on a rooftop. The syndicate drones are coming.') },
+  { id: 'c3', game: 'runner', ic: '🏃', title: t('Глава 3. Бегство по эстакаде', '3-bob. Estakadada qochish', 'Chapter 3. Causeway Escape'),
+    blurb: t('Улики на кассетах, а телебашня Вайпера в конце эстакады. Беги.',
+      "Dalillar kassetalarda, Vayperning teleminorasi estakada oxirida. Yugur.",
+      "The evidence is on tapes, and Viper's TV tower is at the end of the causeway. Run.") },
+];
+
+export const MISSIONS = [
+  // ---------------- chapter 1: race
+  { id: 'c1m1', ch: 'c1', game: 'race', type: 'chase', time: 90, title: t('Курьер', 'Kuryer', 'The Courier'),
+    goal: t('Догони чёрное купе и держись у него на хвосте 6 секунд.', "Qora kupega yetib, 6 soniya ortidan yur.", 'Catch the black coupe and stay on its tail for 6 seconds.'),
+    brief: [['mira', t('Кай, это Мира. Чёрное купе впереди везёт ключ от городской сети.', "Kay, bu Mira. Oldindagi qora kupe shahar tarmog'i kalitini olib ketyapti.", "Kai, it's Mira. The black coupe ahead is carrying the city grid key.")],
+      ['mira', t('Подберись вплотную, я поставлю на него маячок. Нужно 6 секунд рядом.', "Yaqin bor, unga mayoq qo'yaman. 6 soniya yonida bo'l.", 'Get right behind it and I will tag it. I need 6 seconds close.')],
+      ['kai', t('Понял. Держись крепче.', 'Tushundim. Mahkam ushlan.', 'Got it. Hold on.')]],
+    win: [['mira', t('Маячок стоит! Он едет в доки, а я вижу их базу.', "Mayoq qo'yildi! U doklarga ketyapti, bazasini ko'ryapman.", "Tag's on! He is heading to the docks, and I can see their base.")]],
+    stars: t('★ догнал · ★★ быстрее 60 с · ★★★ быстрее 45 с', "★ yetdi · ★★ 60 s dan tez · ★★★ 45 s dan tez", '★ caught · ★★ under 60 s · ★★★ under 45 s') },
+  { id: 'c1m2', ch: 'c1', game: 'race', type: 'gates', gates: 10, time: 22, title: t('Блокпосты', 'Postlar', 'Checkpoints'),
+    goal: t('Проедь 10 неоновых ворот. Каждые ворота дают +4 секунды.', "10 ta neon darvozadan o'ting. Har biri +4 soniya.", 'Drive through 10 neon gates. Each gate gives +4 seconds.'),
+    brief: [['mira', t('Курьер нырнул в доки. Короткий путь — через ворота портовой охраны.', "Kuryer doklarga kirdi. Qisqa yo'l — port qo'riqlash darvozalari orqali.", 'The courier went into the docks. The shortcut is through the port security gates.')],
+      ['mira', t('Я открываю их по одной. Не успеешь — закроются.', "Ularni bittadan ochaman. Ulgurmasang — yopiladi.", 'I open them one at a time. Too slow and they close.')]],
+    win: [['viper', t('Кто это там гоняет по моему порту? Сожгите его.', "Mening portimda kim yuribdi? Uni yondiring.", 'Who is racing through my port? Burn him.')]],
+    stars: t('★ все ворота · ★★ без аварий · ★★★ и 10 с в запасе', "★ hamma darvoza · ★★ avariyasiz · ★★★ va 10 s zaxira", '★ all gates · ★★ no crashes · ★★★ and 10 s to spare') },
+  { id: 'c1m3', ch: 'c1', game: 'race', type: 'escape', time: 60, title: t('Хвост', 'Dum', 'The Tail'),
+    goal: t('Уходи от машин синдиката 60 секунд. Свайп вверх — нитро.', "60 soniya sindikat mashinalaridan qoch. Yuqoriga svayp — nitro.", 'Shake the syndicate cars for 60 seconds. Swipe up for nitro.'),
+    brief: [['viper', t('Ты влез не в своё дело, каскадёр.', "Sen o'z ishingga aralashmading, kaskadyor.", 'You stuck your nose in the wrong business, stuntman.')],
+      ['mira', t('За тобой три машины. Не давай им прижать тебя. Нитро — свайп вверх.', "Orqangda uchta mashina. Seni siqib qo'yishiga yo'l qo'yma. Nitro — yuqoriga svayp.", 'Three cars behind you. Do not let them box you in. Nitro: swipe up.')]],
+    win: [['mira', t('Оторвался! Встречаемся на крыше старого отеля.', "Qutulding! Eski mehmonxona tomida uchrashamiz.", 'You lost them! Meet me on the old hotel roof.')]],
+    stars: t('★ выжил · ★★ корпус > 50% · ★★★ без единого удара', "★ omon qoldi · ★★ korpus > 50% · ★★★ bitta zarbasiz", '★ survived · ★★ hull above 50% · ★★★ not a single hit') },
+  // ---------------- chapter 2: shooter
+  { id: 'c2m1', ch: 'c2', game: 'shooter', type: 'defend', waves: 4, title: t('Антенна', 'Antenna', 'The Antenna'),
+    goal: t('Защити антенну Миры 4 волны. Нажимай на дронов.', "Mira antennasini 4 to'lqin himoya qil. Dronlarga bos.", "Protect Mira's antenna for 4 waves. Tap the drones.")
+    , brief: [['mira', t('Я подключила ключ к антенне. Взлом займёт пару минут.', "Kalitni antennaga uladim. Buzish bir necha daqiqa oladi.", 'The key is wired to the antenna. Cracking it takes a few minutes.')],
+      ['mira', t('Дроны летят на антенну. Если она упадёт — всё зря.', "Dronlar antennaga uchmoqda. U qulasa — hammasi bekor.", 'The drones go for the antenna. If it falls, it was all for nothing.')]],
+    win: [['mira', t('Есть доступ! Но синдикат включил глушилки.', "Kirish bor! Lekin sindikat glushitellarni yoqdi.", "We're in! But the syndicate switched on jammers.")]],
+    stars: t('★ выстоял · ★★ антенна > 50% · ★★★ антенна > 85%', "★ chidadi · ★★ antenna > 50% · ★★★ antenna > 85%", '★ held · ★★ antenna above 50% · ★★★ antenna above 85%') },
+  { id: 'c2m2', ch: 'c2', game: 'shooter', type: 'jammers', jammers: 3, title: t('Глушилки', 'Glushitellar', 'Jammers'),
+    goal: t('Сломай 3 глушилки. Бей, когда их кольцо красное.', "3 ta glushitelni buz. Halqasi qizil bo'lganda ur.", 'Destroy 3 jammers. Shoot when their ring turns red.'),
+    brief: [['mira', t('Три глушилки на соседних крышах. Пока они работают, я слепая.', "Qo'shni tomlarda uchta glushitel. Ular ishlasa, men ko'rmayman.", "Three jammers on the next roofs. While they run, I'm blind.")],
+      ['mira', t('У них щит. Когда кольцо краснеет — щит снят, стреляй.', "Ularda qalqon bor. Halqa qizarsa — qalqon yo'q, ot.", 'They have shields. When the ring goes red the shield is down: fire.')]],
+    win: [['viper', t('Хватит. Выпускаю «Гарпию».', "Bas. «Garpiya»ni chiqaraman.", 'Enough. Release the Harpy.')]],
+    stars: t('★ все три · ★★ здоровье > 50% · ★★★ быстрее 70 с', "★ uchalasi · ★★ sog'liq > 50% · ★★★ 70 s dan tez", '★ all three · ★★ health above 50% · ★★★ under 70 s') },
+  { id: 'c2m3', ch: 'c2', game: 'shooter', type: 'boss', title: t('Гарпия', 'Garpiya', 'The Harpy'),
+    goal: t('Сбей боевой дрон «Гарпия». Свайп вверх — ЭМИ, когда шкала полна.', "«Garpiya» jangovar dronini urib tushir. Shkala to'lsa yuqoriga svayp — EMI.", 'Bring down the Harpy war drone. Swipe up for an EMP when the bar is full.'),
+    brief: [['mira', t('Это «Гарпия», боевой дрон синдиката. Целься в оранжевое ядро.', "Bu «Garpiya», sindikatning jangovar droni. To'q sariq yadroga nishonla.", "That's the Harpy, the syndicate war drone. Aim for the orange core.")],
+      ['kai', t('Большая птичка. Тем громче упадёт.', "Katta qush. Shuncha qattiq qulaydi.", 'Big bird. Louder when it falls.')]],
+    win: [['mira', t('Сбил! В её памяти координаты: улики на кассетах, на эстакаде.', "Urding! Xotirasida koordinatalar: dalillar kassetalarda, estakadada.", 'Down! Its memory has coordinates: the evidence is on tapes, on the causeway.')]],
+    stars: t('★ сбил · ★★ здоровье > 40% · ★★★ здоровье > 75%', "★ urdi · ★★ sog'liq > 40% · ★★★ sog'liq > 75%", '★ down · ★★ health above 40% · ★★★ health above 75%') },
+  // ---------------- chapter 3: runner
+  { id: 'c3m1', ch: 'c3', game: 'runner', type: 'collect', need: 10, dist: 1500, title: t('Кассеты', 'Kassetalar', 'The Tapes'),
+    goal: t('Собери 10 кассет за 1500 м. 3 удара — провал.', "1500 m da 10 kasseta yig'. 3 zarba — mag'lubiyat.", 'Collect 10 tapes within 1500 m. 3 hits and it is over.'),
+    brief: [['mira', t('Курьеры раскидали кассеты по эстакаде, чтобы мы их не нашли.', "Kuryerlar kassetalarni estakadaga sochib yuborishgan.", 'The couriers scattered the tapes along the causeway so we would not find them.')],
+      ['mira', t('На них записи сделок Вайпера. Нужно хотя бы десять.', "Ularda Vayper bitimlarining yozuvlari bor. Kamida o'nta kerak.", "They hold recordings of Viper's deals. I need at least ten.")]],
+    win: [['mira', t('Десять есть. Ох… за тобой летит дрон-охотник.', "O'ntasi bor. Oh… orqangdan ovchi dron uchyapti.", 'Ten it is. Uh oh… a hunter drone is on you.')]],
+    stars: t('★ 10 кассет · ★★ 14 кассет · ★★★ 14 и без ударов', "★ 10 kasseta · ★★ 14 kasseta · ★★★ 14 va zarbasiz", '★ 10 tapes · ★★ 14 tapes · ★★★ 14 and no hits') },
+  { id: 'c3m2', ch: 'c3', game: 'runner', type: 'hunter', dist: 1600, title: t('Охотник', 'Ovchi', 'The Hunter'),
+    goal: t('Пробеги 1600 м. Красная линия — сюда ударит лазер, уйди с полосы.', "1600 m yugur. Qizil chiziq — lazer shu yerga uradi, qatordan chiq.", 'Run 1600 m. A red line marks the next laser: leave that lane.'),
+    brief: [['viper', t('Отдай кассеты, и я разрешу тебе уйти.', "Kassetalarni ber, ketishingga ruxsat beraman.", 'Hand over the tapes and I will let you walk.')],
+      ['kai', t('Я уже ухожу. Просто быстро.', 'Men allaqachon ketyapman. Faqat tez.', 'I am already walking. Just fast.')]],
+    win: [['mira', t('Охотник отстал! Впереди телебашня — оттуда Вайпер управляет дронами.', "Ovchi ortda qoldi! Oldinda teleminora — Vayper dronlarni u yerdan boshqaradi.", "The hunter fell behind! The TV tower is ahead: Viper runs the drones from there.")]],
+    stars: t('★ добежал · ★★ ≤ 1 удар · ★★★ без ударов', "★ yetib keldi · ★★ ≤ 1 zarba · ★★★ zarbasiz", '★ made it · ★★ at most 1 hit · ★★★ no hits') },
+  { id: 'c3m3', ch: 'c3', game: 'runner', type: 'tower', dist: 2000, title: t('Телебашня', 'Teleminora', 'The TV Tower'),
+    goal: t('Прорвись к телебашне: 2000 м, охотник и плотный поток преград.', "Teleminoraga yorib o't: 2000 m, ovchi va zich to'siqlar.", 'Break through to the TV tower: 2000 m, the hunter and dense obstacles.'),
+    brief: [['mira', t('Это финал первого акта. Добеги до башни — я выключу сигнал синдиката.', "Bu birinchi aktning finali. Minoraga yet — sindikat signalini o'chiraman.", "This is the end of Act I. Reach the tower and I will kill the syndicate signal.")],
+      ['viper', t('Башня — моя. И город мой.', "Minora — meniki. Shahar ham meniki.", 'The tower is mine. So is the city.')]],
+    win: [['mira', t('Сигнал выключен! Дроны падают по всему городу.', "Signal o'chdi! Butun shaharda dronlar qulayapti.", 'Signal down! Drones are falling all over the city.')],
+      ['viper', t('Это только начало, Кай. У меня есть и другие города.', "Bu faqat boshlanishi, Kay. Menda boshqa shaharlar ham bor.", 'This is just the start, Kai. I have other cities.')],
+      ['mira', t('Конец акта I. Новые миры откроются в следующих актах.', "I akt tugadi. Yangi olamlar keyingi aktlarda ochiladi.", 'End of Act I. New worlds open in the next acts.')]],
+    stars: t('★ добежал · ★★ ≤ 1 удар · ★★★ без ударов', "★ yetib keldi · ★★ ≤ 1 zarba · ★★★ zarbasiz", '★ made it · ★★ at most 1 hit · ★★★ no hits') },
+];

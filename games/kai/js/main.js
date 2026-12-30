@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { renderer, setScene, render, resize, envTex, makeSky, canvasTex, shadowSun } from './engine.js';
 import { preloadHero, makeHero3D, updateHero3D } from './hero3d.js';
+import { preloadProps } from './props.js';
+import { CHAPTERS, MISSIONS, SPEAKERS } from './story.js';
 
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -12,11 +14,14 @@ const haptic = (k = 'light') => { if (!inTG) return; try { k === 'err' ? tg.Hapt
 const code = (tg?.initDataUnsafe?.user?.language_code || navigator.language || 'ru').slice(0, 2);
 const LANG = ['ru', 'uz', 'en'].includes(code) ? code : (['kk', 'ky', 'tg', 'be', 'uk'].includes(code) ? 'ru' : 'en');
 const TX = {
-  ru: { tag: '24 игры, 1 герой', coins: 'Монеты', title: 'Кай', sub: 'Один персонаж в 24 играх. Сейчас открыты гонки, перестрелка и забег.',
+  ru: { tag: '24 игры, 1 герой', coins: 'Монеты', title: 'Кай', sub: "Neon Bay '86. Акт I: 3 главы, 9 миссий.",
+    chapter: 'Глава', mission: 'Миссия', next: 'Дальше', skip: 'Пропустить', go: 'В бой', locked: 'Сначала пройди прошлую миссию', win: 'Миссия выполнена', fail: 'Миссия провалена', reward: 'Награда', nextM: 'Следующая миссия', story: 'Сюжет',
     worlds: 'Миры', play: 'Играть', soon: 'Скоро', score: 'Очки', again: 'Ещё раз', hub: 'Все миры', over: 'Игра окончена', best: 'Рекорд', newBest: 'Новый рекорд!', soonT: 'В разработке.' },
-  uz: { tag: "24 o'yin, 1 qahramon", coins: 'Tangalar', title: 'Kay', sub: "Bitta qahramon, 24 o'yin. Hozir poyga, otishma va yugurish ochiq.",
+  uz: { tag: "24 o'yin, 1 qahramon", coins: 'Tangalar', title: 'Kay', sub: "Neon Bay '86. I akt: 3 bob, 9 topshiriq.",
+    chapter: 'Bob', mission: 'Topshiriq', next: 'Keyingi', skip: "O'tkazib yuborish", go: 'Jangga', locked: "Avval oldingi topshiriqni o'ting", win: 'Topshiriq bajarildi', fail: 'Topshiriq bajarilmadi', reward: 'Mukofot', nextM: 'Keyingi topshiriq', story: 'Syujet',
     worlds: 'Olamlar', play: "O'ynash", soon: 'Tez orada', score: 'Ochko', again: 'Yana', hub: 'Barcha olamlar', over: "O'yin tugadi", best: 'Rekord', newBest: 'Yangi rekord!', soonT: 'Ishlab chiqilmoqda.' },
-  en: { tag: '24 games, 1 hero', coins: 'Coins', title: 'Kai', sub: 'One character across 24 games. Racing, the rooftop shootout and the run are open now.',
+  en: { tag: '24 games, 1 hero', coins: 'Coins', title: 'Kai', sub: "Neon Bay '86. Act I: 3 chapters, 9 missions.",
+    chapter: 'Chapter', mission: 'Mission', next: 'Next', skip: 'Skip', go: 'Go', locked: 'Finish the previous mission first', win: 'Mission complete', fail: 'Mission failed', reward: 'Reward', nextM: 'Next mission', story: 'Story',
     worlds: 'Worlds', play: 'Play', soon: 'Soon', score: 'Score', again: 'Again', hub: 'All worlds', over: 'Game over', best: 'Best', newBest: 'New best!', soonT: 'In development.' },
 };
 export const T = TX[LANG];
@@ -26,9 +31,9 @@ const G = (ru, uz, en) => ({ ru, uz, en })[LANG];
 // one line per world: what Kai does there and the core mechanic (plain, no hype)
 const W = (id, ic, n, p, live = false) => ({ id, ic, name: G(...n), pitch: G(...p), live });
 const WORLDS = [
-  W('race', '🏎️', ['Ночные гонки', 'Tungi poyga', 'Night Racing'], ['Шоссе ночью: меняй полосу, объезжай машины, собирай монеты.', "Tungi shosse: qatorni almashtiring, mashinalarni aylanib o'ting, tangalarni yig'ing.", 'A night highway: switch lanes, dodge traffic, grab coins.'], true),
-  W('shooter', '🎯', ['Атака дронов', 'Dronlar hujumi', 'Drone Strike'], ['Крыша, волны дронов. Нажми на дрон, чтобы выстрелить.', "Tom, dronlar to'lqini. Otish uchun dronga bosing.", 'A rooftop and waves of drones. Tap a drone to fire.'], true),
-  W('runner', '🏃', ['Неоновый забег', 'Neon yugurish', 'Neon Run'], ['Мост над городом: прыжок через барьер, подкат под ворота.', "Shahar ustidagi ko'prik: to'siqdan sakrash, darvoza ostidan sirpanish.", 'A bridge over the city: jump the barriers, slide under the gates.'], true),
+  W('c1', '🏎️', ['Ночная погоня', 'Tungi quvlash', 'Night Chase'], ['', '', ''], true),
+  W('c2', '🎯', ['Осада крыши', 'Tom qamali', 'Rooftop Siege'], ['', '', ''], true),
+  W('c3', '🏃', ['Бегство по эстакаде', 'Estakadada qochish', 'Causeway Escape'], ['', '', ''], true),
   W(0, '🎬', ['Сюжетный экшн', 'Syujetli ekshn', 'Story Action'], ['Кай ищет пропавшего брата в портовом городе. 8 глав, погони, выбор в диалогах меняет финал.', "Kay port shahrida yo'qolgan akasini qidiradi. 8 bob, quvlashlar, dialogdagi tanlov finalni o'zgartiradi.", 'Kai searches a port city for his missing brother. 8 chapters, chases, dialogue choices change the ending.']),
   W(0, '🥊', ['Боёвка', 'Jang', 'Brawler'], ['Уличные бои один на один: связки ударов, блок, уклон свайпом. 30 соперников, у каждого свой стиль.', "Ko'chada yakkama-yakka jang: zarbalar, blok, svayp bilan chetlanish. 30 raqib.", 'One-on-one street fights: combos, block, swipe to dodge. 30 rivals, each with a style.']),
   W(0, '🪂', ['Вингсьют', 'Vingsyut', 'Wingsuit'], ['Прыжок с горы и полёт через кольца между скал. Наклон телефона — руль.', "Tog'dan sakrab, qoyalar orasidagi halqalardan uchish. Telefonni egish — rul.", 'Jump off a mountain and fly through rings between cliffs. Tilt the phone to steer.']),
@@ -56,13 +61,16 @@ const WORLDS = [
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kai_' + k)) ?? d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('kai_' + k, JSON.stringify(v)); } catch (e) {} } };
 let coins = store.get('coins', 0);
+const prog = store.get('stars', {});          // mission id -> best stars (0..3)
+const unlocked = (m) => { const i = MISSIONS.indexOf(m); return i === 0 || (prog[MISSIONS[i - 1].id] || 0) > 0 || q0.has('all'); };
+const q0 = new URLSearchParams(location.search);
 const showCoins = () => { $('coins').textContent = coins; };
 showCoins();
 
 function toast(html, ms = 2200) { const t = $('toast'); t.innerHTML = html; t.classList.remove('hide'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hide'), ms); }
 
 // ---------------- hub scene
-await preloadHero();
+await Promise.all([preloadHero(), preloadProps()]);
 const hub = (() => {
   const scene = new THREE.Scene();
   scene.environment = envTex;
@@ -118,42 +126,104 @@ const hub = (() => {
 function buildCards() {
   const live = WORLDS.filter(w => w.live).length;
   $('cards').parentElement.querySelector('h2').innerHTML = `${T.worlds} <small>${live}/${WORLDS.length}</small>`;
-  $('cards').innerHTML = WORLDS.map((w, i) => `<button class="card ${w.live ? 'live' : 'soon'}" data-i="${i}">
-    <span class="ic">${w.ic}</span><span><b>${w.name}</b><br><i>${w.live ? '▶ ' + T.play : T.soon}</i></span></button>`).join('');
+  $('cards').innerHTML = WORLDS.map((w, i) => {
+    const ms = MISSIONS.filter(m => m.ch === w.id), got = ms.reduce((a, m) => a + (prog[m.id] || 0), 0);
+    return `<button class="card ${w.live ? 'live' : 'soon'}" data-i="${i}">${w.live ? `<span class="chap">${T.chapter} ${w.id.slice(1)}</span>` : ''}
+    <span class="ic">${w.ic}</span><span><b>${w.name}</b><br><i>${w.live ? `★ ${got}/${ms.length * 3}` : T.soon}</i></span></button>`; }).join('');
   $('cards').onclick = (e) => {
     const b = e.target.closest('.card'); if (!b) return;
     const w = WORLDS[+b.dataset.i]; haptic('light');
-    if (w.live) startGame(w.id); else toast(`<b>${w.ic} ${w.name}</b><br>${w.pitch}<br><small>${T.soonT}</small>`, 5000);
+    if (w.live) openChapter(w.id); else toast(`<b>${w.ic} ${w.name}</b><br>${w.pitch}<br><small>${T.soonT}</small>`, 5000);
   };
 }
 
+// ---------------- chapter sheet, briefing dialogue
+const L3 = (o) => o[LANG] ?? o.en;
+const starStr = (n) => '★'.repeat(n) + '<span class="off">' + '★'.repeat(3 - n) + '</span>';
+function openChapter(cid) {
+  const ch = CHAPTERS.find(c => c.id === cid);
+  $('chIc').textContent = ch.ic; $('chTitle').textContent = L3(ch.title); $('chBlurb').textContent = L3(ch.blurb);
+  const ms = MISSIONS.filter(m => m.ch === cid);
+  $('chList').innerHTML = ms.map((m, i) => `<button class="ms ${unlocked(m) ? '' : 'lock'}" data-id="${m.id}">
+    <span class="n">${unlocked(m) ? i + 1 : '🔒'}</span><span><b>${L3(m.title)}</b><small>${L3(m.goal)}</small></span>
+    <span class="st">${starStr(prog[m.id] || 0)}</span></button>`).join('');
+  $('chapter').classList.remove('hide');
+}
+$('chClose').onclick = () => $('chapter').classList.add('hide');
+$('chList').onclick = (e) => {
+  const b = e.target.closest('.ms'); if (!b) return;
+  const m = MISSIONS.find(x => x.id === b.dataset.id);
+  if (!unlocked(m)) { haptic('err'); toast(T.locked); return; }
+  haptic('light'); $('chapter').classList.add('hide'); startMission(m);
+};
+// dialogue: lines = [[speaker, text], ...]; the last screen can show the goal card
+function dialogue(lines, goal, done) {
+  let i = 0;
+  const show = () => {
+    const [who, txt] = lines[i]; const sp = SPEAKERS[who];
+    $('dlgIc').textContent = sp.ic; $('dlgName').textContent = L3(sp); $('dlgName').style.color = sp.color;
+    $('dlgStep').textContent = `${i + 1}/${lines.length}`; $('dlgText').textContent = L3(txt);
+    const last = i === lines.length - 1;
+    $('dlgGoal').classList.toggle('hide', !(last && goal)); if (goal) $('dlgGoal').innerHTML = goal;
+    $('dlgNext').textContent = last ? (goal ? T.go : T.next) : T.next;
+  };
+  const finish = () => { $('brief').classList.add('hide'); done(); };
+  $('dlgNext').onclick = () => { haptic('light'); if (++i >= lines.length) finish(); else show(); };
+  $('dlgSkip').textContent = T.skip; $('dlgSkip').onclick = finish;
+  $('brief').classList.remove('hide'); show();
+}
+function startMission(m) {
+  dialogue(m.brief, `🎯 ${L3(m.goal)}<small>${L3(m.stars)}</small>`, () => startGame(m.game, m));
+}
+
 // ---------------- game manager
-let current = null, mode = 'hub', paused = false;
+let current = null, mode = 'hub', paused = false, mission = null;
 const api = {
-  T, LANG, haptic,
+  T, LANG, haptic, L3,
   score(n) { $('score').textContent = Math.floor(n); },
   extra(html) { $('extra').innerHTML = html; },
   hp(f) { $('bar').classList.remove('hide'); $('bar').firstElementChild.style.width = `${Math.max(0, f) * 100}%`; },
+  bar2(f, label = '') { const b = $('bar2'); b.classList.remove('hide'); b.firstElementChild.style.width = `${Math.max(0, Math.min(1, f)) * 100}%`; b.lastElementChild.textContent = label; },
+  objective(text, f) { $('obj').classList.remove('hide'); $('objT').textContent = text; $('objP').style.width = `${Math.max(0, Math.min(1, f)) * 100}%`; },
+  ability(f, label, onUse) {
+    const b = $('ability'); b.classList.remove('hide'); b.firstElementChild.style.height = `${Math.min(1, f) * 100}%`;
+    b.lastElementChild.textContent = label; b.classList.toggle('ready', f >= 1); if (onUse) b.onclick = (e) => { e.stopPropagation(); onUse(); };
+  },
   hint(text, ms = 3500) { const h = $('hint'); h.textContent = text; h.style.opacity = 1; clearTimeout(api._h); api._h = setTimeout(() => { h.style.opacity = 0; }, ms); },
   coin(n = 1) { coins += n; store.set('coins', coins); showCoins(); },
-  over(score) {
+  win(stars, score) {
     if (mode !== 'game') return;
-    mode = 'over'; haptic('err');
-    const id = current.id, best = store.get('best_' + id, 0);
-    const nb = score > best; if (nb) store.set('best_' + id, Math.floor(score));
-    $('overTitle').textContent = T.over;
-    $('overScore').textContent = Math.floor(score);
-    $('overBest').textContent = nb ? `🏆 ${T.newBest}` : `${T.best}: ${best}`;
-    $('over').classList.remove('hide');
+    mode = 'over'; haptic('medium');
+    const m = mission, before = prog[m.id] || 0, gain = Math.max(0, stars - before) * 25 + 10;
+    if (stars > before) { prog[m.id] = stars; store.set('stars', prog); }
+    api.coin(gain);
+    setTimeout(() => dialogue(m.win, null, () => result(true, stars, score, gain)), 900);
+  },
+  over(score) {   // mission failed
+    if (mode !== 'game') return;
+    mode = 'over'; haptic('err'); result(false, 0, score, 0);
   },
 };
+function result(ok, stars, score, gain) {
+  $('overTitle').textContent = ok ? T.win : T.fail;
+  $('overStars').innerHTML = ok ? starStr(stars) : '';
+  $('overScore').textContent = Math.floor(score);
+  $('overBest').textContent = ok ? `${T.reward}: +${gain} 🪙` : L3(mission.goal);
+  const i = MISSIONS.indexOf(mission), nxt = MISSIONS[i + 1];
+  $('next').classList.toggle('hide', !(ok && nxt)); $('next').textContent = T.nextM;
+  $('next').onclick = () => { $('over').classList.add('hide'); startMission(nxt); };
+  $('over').classList.remove('hide');
+  buildCards();
+}
 
 const loaders = { race: () => import('./race.js'), shooter: () => import('./shooter.js'), runner: () => import('./runner.js') };
-async function startGame(id) {
+async function startGame(id, m) {
+  mission = m || MISSIONS.find(x => x.game === id);
   const modl = await loaders[id]();
   current?.dispose?.();
-  $('bar').classList.add('hide'); $('extra').innerHTML = ''; api.score(0);
-  current = modl.create(api); current.id = id;
+  for (const k of ['bar', 'bar2', 'obj', 'ability']) $(k).classList.add('hide');
+  $('extra').innerHTML = ''; api.score(0);
+  current = modl.create(api, mission); current.id = id;
   setScene(current.scene, current.cam, current.bloom);
   resize(current.cam);
   mode = 'game';
@@ -163,12 +233,13 @@ async function startGame(id) {
 function toHub() {
   current?.dispose?.(); current = null; mode = 'hub';
   setScene(hub.scene, hub.cam, { strength: 0.55, radius: 0.55, threshold: 0.9 }); resize(hub.cam);
-  $('hud').classList.add('hide'); $('over').classList.add('hide'); $('hub').classList.remove('hide');
+  for (const k of ['hud', 'over', 'brief']) $(k).classList.add('hide');
+  $('hub').classList.remove('hide'); buildCards();
   try { inTG && tg.BackButton.hide(); } catch (e) {}
 }
 $('back').onclick = () => { haptic('light'); toHub(); };
 $('toHub').onclick = toHub;
-$('again').onclick = () => startGame(current.id);
+$('again').onclick = () => { $('over').classList.add('hide'); startGame(mission.game, mission); };
 try { inTG && tg.BackButton.onClick(toHub); } catch (e) {}
 
 // ---------------- input: taps, swipes, keys are forwarded to the running game
@@ -208,6 +279,7 @@ setTimeout(() => { $('loader').style.opacity = 0; setTimeout(() => $('loader').r
 
 // deep links for testing / bot buttons: ?game=race
 const q = new URLSearchParams(location.search);
-const want = q.get('game') || tg?.initDataUnsafe?.start_param;
-if (want && loaders[want]) startGame(want);
-window.__kai = { startGame, toHub, api, hub };
+const want = q.get('mission') || q.get('game') || tg?.initDataUnsafe?.start_param;
+const wm = MISSIONS.find(m => m.id === want) || MISSIONS.find(m => m.game === want);
+if (wm) { if (q.has('nobrief')) startGame(wm.game, wm); else startMission(wm); }
+window.__kai = { startGame, startMission, toHub, api, hub, MISSIONS };
