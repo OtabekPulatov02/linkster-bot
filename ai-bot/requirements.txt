@@ -5,4 +5,4 @@ fpdf2==2.9.0
 pillow==13.0.0
 markdown==3.11.5
 pypdf==7.4.2
-imageio-ffmpeg==0.8.2
+imageio-ffmpeg==0.6.0
