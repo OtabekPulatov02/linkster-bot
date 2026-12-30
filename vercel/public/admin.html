@@ -174,7 +174,7 @@ svg text{font-size:10.5px;fill:#74748c;font-weight:600}
       <div class="p"><h3>Формат</h3><div id="b-fmt"></div></div>
       <div class="p"><h3>Где скачивали</h3><div id="b-src"></div></div>
       <div class="p"><h3>Язык</h3><div id="b-lang"></div></div>
-      <div class="p"><h3>Частые ошибки <span class="link tap" id="go-fails">все →</span></h3><div id="b-err"></div></div>
+      <div class="p"><h3>Частые ошибки <span id="err-since" style="color:var(--muted);font-weight:600;font-size:12px"></span> <span class="link tap" id="go-fails">все →</span> <span class="link tap" id="err-reset" style="color:var(--err)">сбросить</span></h3><div id="b-err"></div></div>
       <div class="p"><h3>Самые активные</h3><div id="b-top"></div></div>
     </div>
     <h2>Последние загрузки <small class="link tap" id="go-dl">все →</small></h2>
@@ -234,6 +234,12 @@ const isToday=v=>v&&new Date(v).toDateString()===new Date().toDateString();
 const src=s=>!s?'сам нашёл':s.startsWith('ref:')?'по приглашению':s.startsWith('ad_')?'метка '+s.slice(3):s.startsWith('inline')?'инлайн':s;
 const code=u=>esc(u&&u.uid||'—');
 
+async function resetErrors(){
+  const r=await fetch('/api/stats?action=reset_errors',{method:'POST',headers:{'X-Admin-Key':key}});
+  if(r.ok)loadHome(); else $('err-reset').textContent='не вышло';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('#err-reset');if(!b)return;
+  if(b.dataset.c){delete b.dataset.c;b.textContent='сбросить';resetErrors()}else{b.dataset.c=1;b.textContent='точно сбросить?';setTimeout(()=>{if(b.dataset.c){delete b.dataset.c;b.textContent='сбросить'}},4000)}});
 async function api(path){
   const r=await fetch(path,{headers:{'X-Admin-Key':key},cache:'no-store'});
   if(r.status===403){logout('Неверный ключ');throw 'auth'}
@@ -293,7 +299,8 @@ function renderHome(s){
   const t=s.totals,td=s.today,tot=t.ok+t.fail,rs=s.ratings_sum||{};
   $('a-users').textContent=N(t.users);
   $('a-dl').textContent=N(t.ok); $('a-bytes').textContent=MB(t.bytes);
-  $('a-rate').textContent=tot?Math.round(t.ok/tot*100)+'%':'–'; $('a-avg').innerHTML=`<span class="errall">${N(t.fail)} ${t.fail%10===1&&t.fail%100!==11?'ошибка':[2,3,4].includes(t.fail%10)&&![12,13,14].includes(t.fail%100)?'ошибки':'ошибок'} всего</span>`;
+  $('a-rate').textContent=tot?Math.round(t.ok/tot*100)+'%':'–'; { const f=s.fail_since??t.fail; $('a-avg').innerHTML=`<span class="errall"${f?'':' style="color:var(--ok)"'}>${f?N(f)+' '+(f%10===1&&f%100!==11?'ошибка':[2,3,4].includes(f%10)&&![12,13,14].includes(f%100)?'ошибки':'ошибок')+(s.err_since?' с '+dt(s.err_since):' всего'):'ошибок нет'+(s.err_since?' с '+dt(s.err_since):'')}</span>`;
+    $('err-since').textContent=s.err_since?'с '+dt(s.err_since):''; }
   const delta=(id,n,word)=>{const e=$(id);e.className='dlt'+(n?'':' z');e.textContent=n?'+'+N(n)+' '+word:'0 сегодня';};
   delta('a-users-d',td.new_users,'сегодня'); delta('a-dl-d',td.ok,'сегодня');
   { const tt=td.ok+td.fail, r=tt?Math.round(td.ok/tt*100):null, all=tot?Math.round(t.ok/tot*100):null, e=$('a-rate-d');

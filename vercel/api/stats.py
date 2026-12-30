@@ -31,6 +31,23 @@ class handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def do_POST(self):
+        """POST /api/stats?action=reset_errors: errors count again from now (no rows are deleted)."""
+        import guard
+        self._guard = guard
+        if guard.locked(self.headers):
+            return self._send(429, b'{"error":"locked"}')
+        if (parse_qs(urlparse(self.path).query).get("action") or [""])[0] != "reset_errors":
+            return self._send(400, b'{"error":"unknown action"}')
+        try:
+            r = requests.post(f"{SB()}/rest/v1/rpc/linkster_errors_reset", timeout=10, headers=HDR(),
+                              json={"p_key": guard.key_of(self.headers)})
+        except Exception:
+            return self._send(502, b'{"error":"upstream"}')
+        if r.status_code != 200:
+            return self._send(403, b'{"error":"denied"}')
+        self._send(200, r.content)
+
     def do_GET(self):
         import guard
         self._guard = guard
