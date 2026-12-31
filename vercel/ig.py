@@ -314,7 +314,38 @@ def _api(s, path, params=None, mobile=False):
     return r.json()
 
 
-def fetch_story(url, cookie_path=None, proxy=None):
+def _uid_fallback(s, username, errs):
+    """Account id without users/web_profile_info (the endpoint servers get 429 on): the search endpoints,
+    then the profile page itself, which carries the id in its markup."""
+    want = username.lower()
+    for url, params, mobile in (("https://www.instagram.com/web/search/topsearch/", {"query": username, "context": "user"}, False),
+                                ("https://i.instagram.com/api/v1/users/search/", {"q": username, "count": 5}, True)):
+        try:
+            h = ({"User-Agent": MOBILE_UA, "X-IG-App-ID": "567067343352427"} if mobile else
+                 {"X-IG-App-ID": APP_ID, "X-Requested-With": "XMLHttpRequest", "Referer": "https://www.instagram.com/"})
+            r = s.get(url, params=params, headers=h, timeout=12)
+            if r.status_code == 200 and r.text.lstrip().startswith("{"):
+                j = r.json()
+                for it in (j.get("users") or []):
+                    uu = it.get("user") or it
+                    if str(uu.get("username", "")).lower() == want and (uu.get("pk") or uu.get("pk_id") or uu.get("id")):
+                        return str(uu.get("pk") or uu.get("pk_id") or uu.get("id"))
+            errs.append(f"search {'app' if mobile else 'web'}: http {r.status_code}")
+        except Exception as e:
+            errs.append(f"search: {repr(e)[:60]}")
+    try:
+        r = s.get(f"https://www.instagram.com/{username}/", timeout=12, headers={"Referer": "https://www.instagram.com/"})
+        m = (re.search(r'"profilePage_(\d+)"', r.text) or re.search(r'"profile_id":"(\d+)"', r.text)
+             or re.search(r'"user_id":"(\d+)"', r.text) or re.search(r'"id":"(\d+)","username":"' + re.escape(username) + '"', r.text))
+        if m:
+            return m.group(1)
+        errs.append(f"profile page: http {r.status_code} no id")
+    except Exception as e:
+        errs.append(f"profile page: {repr(e)[:60]}")
+    return None
+
+
+def fetch_story(url, cookie_path=None, proxy=None, uid_cache=None):
     """Stories and highlights of public accounts. Instagram serves them only to a logged-in session,
     so this needs an instagram.com sessionid in the cookies."""
     t = story_target(url)
@@ -355,7 +386,14 @@ def fetch_story(url, cookie_path=None, proxy=None):
                 if e.key in ("story_login", "story_gone"):
                     raise
                 errs.append(f"{'app' if mobile else 'web'} {e.detail}")
-    if kind == "user":
+    if kind == "user" and uid_cache and uid_cache.get(ref):
+        # we already know this account's id: skip the profile lookup Instagram rate-limits hardest
+        reel_id = str(uid_cache.get(ref))
+    elif kind == "user" and (uid := _uid_fallback(s, ref, errs)):
+        reel_id = uid
+        if uid_cache:
+            uid_cache.set(ref, uid)
+    elif kind == "user":
         u, last = None, None
         for mobile in (False, True):
             try:
@@ -372,6 +410,8 @@ def fetch_story(url, cookie_path=None, proxy=None):
         if u.get("is_private") and not (u.get("followed_by_viewer")):
             raise IGError("private", f"user {ref} is private")
         reel_id = u["id"]
+        if uid_cache:
+            uid_cache.set(ref, reel_id)
     else:
         reel_id = f"highlight:{ref}"
     try:

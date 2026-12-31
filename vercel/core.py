@@ -459,6 +459,28 @@ def shrink_video(src: Path, out: Path, limit=MAX_BYTES, budget=150):
     return out
 
 
+class _UidCache:
+    """Instagram username -> account id, kept in Supabase: ids never change, lookups are what gets throttled."""
+    def get(self, name):
+        try:
+            return json.loads((kv_get("ig_uids") or {}).get("v") or "{}").get(name.lower())
+        except Exception:
+            return None
+
+    def set(self, name, uid):
+        try:
+            d = json.loads((kv_get("ig_uids") or {}).get("v") or "{}")
+            d[name.lower()] = str(uid)
+            if len(d) > 3000:
+                d = dict(list(d.items())[-3000:])
+            kv_set("ig_uids", json.dumps(d))
+        except Exception:
+            pass
+
+
+IG_UIDS = _UidCache()
+
+
 def fetch_story_retry(url, tries=3):
     """Stories need the session; Instagram throttles some residential IPs (429), so try a few fresh ones."""
     import ig
@@ -467,7 +489,7 @@ def fetch_story_retry(url, tries=3):
         if n:
             new_proxy_session()
         try:
-            return ig.fetch_story(url, cookies_file(), proxy())
+            return ig.fetch_story(url, cookies_file(), proxy(), uid_cache=IG_UIDS)
         except ig.IGError as e:
             errs.append(e.detail)
             if e.key not in ("blocked", "ig_hiccup"):
