@@ -1504,9 +1504,32 @@ def recognize_song(path, who=None):
     return r
 
 
+def _song_windows(path):
+    """Decode the sound once with ffmpeg (avoids 'aac too complex' in the fingerprint library) into up to 3
+    12-second WAV windows: start, middle, near the end. Reels often open with talking; the song comes later."""
+    import tempfile
+    ff = ffmpeg()
+    try:
+        info = subprocess.run([ff, "-i", str(path)], capture_output=True, text=True, timeout=20).stderr
+        m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", info)
+        dur = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 12
+    except Exception:
+        dur = 12
+    starts = [0.0] if dur <= 16 else sorted({0.0, max(0.0, dur / 2 - 6), max(0.0, dur - 14)})
+    d = Path(tempfile.mkdtemp(dir=str(TMP)))
+    out = []
+    for i, st in enumerate(starts[:3]):
+        w = d / f"w{i}.wav"
+        r = subprocess.run([ff, "-v", "error", "-y", "-ss", f"{st:.1f}", "-t", "12", "-i", str(path), "-vn", "-ac", "1", "-ar", "16000",
+                            "-f", "wav", str(w)], capture_output=True, timeout=30)
+        if r.returncode == 0 and w.exists() and w.stat().st_size > 20000:
+            out.append(w)
+    return out, d
+
+
 def _recognize(path):
-    """Shazam the sound of a file (12 s from the start): {'title', 'artist'} or None. Works on MP3 and MP4.
-    The audio fingerprint is made here; only the fingerprint is sent, never the file."""
+    """Shazam the sound of a file: {'title', 'artist'} or None. Works on MP3 and MP4.
+    Tries up to 3 windows of 12 s. Only the fingerprint is sent, never the file."""
     try:
         import asyncio, uuid
         from shazamio_core import Recognizer, SearchParams
@@ -1514,36 +1537,49 @@ def _recognize(path):
         print("[song] no recognizer:", repr(e), flush=True)
         SONG_TRY["why"] = "no recognizer " + repr(e)[:120]
         return None
-
-    async def make():
-        return await Recognizer(segment_duration_seconds=12).recognize_path(
-            value=str(path), options=SearchParams(segment_duration_seconds=12))
     try:
-        sig = asyncio.run(make())
+        wins, wdir = _song_windows(path)
     except Exception as e:
-        print("[song] signature failed:", repr(e)[:200], flush=True)
-        SONG_TRY["why"] = "signature " + repr(e)[:150]
-        return None
-    body = {"timezone": sig.timezone, "signature": {"uri": sig.signature.uri, "samplems": sig.signature.samples},
-            "timestamp": sig.timestamp, "context": {}, "geolocation": {}}
-    url = (f"https://amp.shazam.com/discovery/v5/en/US/iphone/-/tag/{str(uuid.uuid4()).upper()}/{str(uuid.uuid4()).upper()}"
-           "?sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&hubv5minorversion=v5.1&hidelb=true&video=v3")
+        wins, wdir = [], None
+        SONG_TRY["why"] = "decode " + repr(e)[:120]
+    if not wins:
+        wins = [Path(path)]      # fall back to the original file
     hdr = {"X-Shazam-Platform": "IPHONE", "X-Shazam-AppVersion": "14.1.0", "Accept": "*/*", "Accept-Language": "en",
            "User-Agent": "Shazam/3685 CFNetwork/1197 Darwin/20.0.0"}
-    for px in ([None, proxy()] if proxy() else [None]):
-        try:
-            r = requests.post(url, json=body, headers=hdr, timeout=10, proxies={"http": px, "https": px} if px else None)
-            if r.status_code == 200:
-                t = (r.json() or {}).get("track") or {}
-                if t.get("title"):
-                    return {"title": t["title"].strip(), "artist": (t.get("subtitle") or "").strip()}
-                SONG_TRY["why"] = "no match"
-                return None
-            SONG_TRY["why"] = f"http {r.status_code}"
-        except Exception as e:
-            print("[song] request failed:", repr(e)[:150], flush=True)
-            SONG_TRY["why"] = "request " + repr(e)[:120]
-    return None
+    try:
+        for n, w in enumerate(wins):
+            async def make():
+                return await Recognizer(segment_duration_seconds=12).recognize_path(
+                    value=str(w), options=SearchParams(segment_duration_seconds=12))
+            try:
+                sig = asyncio.run(make())
+            except Exception as e:
+                print("[song] signature failed:", repr(e)[:200], flush=True)
+                SONG_TRY["why"] = "signature " + repr(e)[:150]
+                continue
+            body = {"timezone": sig.timezone, "signature": {"uri": sig.signature.uri, "samplems": sig.signature.samples},
+                    "timestamp": sig.timestamp, "context": {}, "geolocation": {}}
+            url = (f"https://amp.shazam.com/discovery/v5/en/US/iphone/-/tag/{str(uuid.uuid4()).upper()}/{str(uuid.uuid4()).upper()}"
+                   "?sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&hubv5minorversion=v5.1&hidelb=true&video=v3")
+            for px in ([None, proxy()] if proxy() else [None]):
+                try:
+                    r = requests.post(url, json=body, headers=hdr, timeout=10, proxies={"http": px, "https": px} if px else None)
+                    if r.status_code == 200:
+                        t = (r.json() or {}).get("track") or {}
+                        if t.get("title"):
+                            return {"title": t["title"].strip(), "artist": (t.get("subtitle") or "").strip()}
+                        SONG_TRY["why"] = f"no match ({n + 1}/{len(wins)} windows)"
+                        break          # this window simply has no known song: try the next one
+                    SONG_TRY["why"] = f"http {r.status_code}"
+                    if r.status_code == 429:
+                        time.sleep(1.2)
+                except Exception as e:
+                    print("[song] request failed:", repr(e)[:150], flush=True)
+                    SONG_TRY["why"] = "request " + repr(e)[:120]
+        return None
+    finally:
+        if wdir:
+            shutil.rmtree(wdir, ignore_errors=True)
 
 
 def remember_music(url, fmt, mu):
