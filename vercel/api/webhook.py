@@ -428,7 +428,7 @@ def handle(u):
         return tg("sendMessage", chat_id=chat, text=t_, parse_mode="HTML", reply_markup=kb_)
     if text.startswith("/today") and m["from"]["id"] == core.admin_id():
         rows = core.lookup_users(core.today_new_ids())
-        lines = [f"{'@' + r['username'] if r['username'] else '(без юзернейма)'} — {r['name']} · {r['id']}" for r in rows]
+        lines = [f"{'@' + r['username'] if r['username'] else '(без юзернейма)'} — {r['name']}" for r in rows]
         return tg("sendMessage", chat_id=chat, text=("👥 Новые сегодня: " + str(len(rows)) + "\n" + "\n".join(lines)) if rows else "Сегодня новых нет.")
     if text.startswith("/sites"):
         return tg("sendMessage", chat_id=chat, text=T[lang]["sites"], parse_mode="HTML", disable_web_page_preview=True)

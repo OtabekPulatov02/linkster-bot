@@ -2660,22 +2660,6 @@ def lookup_users(ids):
     return out
 
 
-def admin_lookup_queue():
-    """One-off: ids put in kv 'admin_lookup' -> the owner gets their names in Telegram (and kv for the console)."""
-    raw = (kv_get("admin_lookup") or {}).get("v")
-    if not raw:
-        return
-    kv_set("admin_lookup", "")
-    try:
-        rows = lookup_users(json.loads(raw))
-    except Exception as e:
-        trace(f"[lookup] {repr(e)[:150]}"); return
-    kv_set("admin_lookup_out", json.dumps(rows, ensure_ascii=False))
-    if admin_id():
-        lines = [f"{'@' + r['username'] if r['username'] else '(без юзернейма)'} — {r['name']} · {r['id']}" for r in rows]
-        tg("sendMessage", chat_id=admin_id(), text="👥 Новые пользователи:\n" + "\n".join(lines))
-
-
 def today_new_ids():
     try:
         return [int(x) for x in (_rpc("linkster_today_new") or [])]
@@ -2717,7 +2701,7 @@ def run_watchdog():
     if int(st.get("lost1h") or 0) >= 3:
         alert_admin("lost_spike", f"🚨 За час потеряно задач: {st.get('lost1h')} — воркер падает или упирается в лимит времени.",
                     every=2 * 3600)
-    for check in (admin_lookup_queue, problems_digest, webhook_check, health_due, rate_ask_queue, feature_push_queue, profile_sync, outbox_queue):
+    for check in (problems_digest, webhook_check, health_due, rate_ask_queue, feature_push_queue, profile_sync, outbox_queue):
         try:
             out[check.__name__] = check()
         except Exception as e:
