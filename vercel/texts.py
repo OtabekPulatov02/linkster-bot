@@ -524,3 +524,10 @@ T["uz"]["sites"] = ("🌐 <b>Video va postlar (rasm, albom)</b>\nYouTube, Instag
                     "Aniq video yoki post havolasini yuboring. Yopiq va o'chirilgan postlarni yuklab bo'lmaydi.")
 T["en"]["sites"] = ("🌐 <b>Videos and posts (photos, albums)</b>\nYouTube, Instagram, TikTok, X, Threads, VK, Facebook, Pinterest, Reddit, Bluesky, Tumblr, Imgur, Snapchat, Twitch, Kick, Rutube, OK, Dailymotion, Vimeo, Bilibili, Streamable, 9GAG, Coub, Rumble.\n\n🎵 <b>Sound only (MP3)</b>\nSoundCloud, Bandcamp, Mixcloud.\n\n"
                     "Send a link to a specific video or post. Private and deleted posts can't be downloaded.")
+
+T["ru"]["ny_abba"] = "🎄 ABBA — Happy New Year"
+T["uz"]["ny_abba"] = "🎄 ABBA — Happy New Year"
+T["en"]["ny_abba"] = "🎄 ABBA — Happy New Year"
+T["ru"]["ny_btn"] = "🎵 Скачать MP3"
+T["uz"]["ny_btn"] = "🎵 MP3 yuklab olish"
+T["en"]["ny_btn"] = "🎵 Download MP3"

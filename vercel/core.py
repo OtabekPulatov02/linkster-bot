@@ -2607,14 +2607,14 @@ def outbox_queue():
         items = []
     if not items:
         return 0
-    kv_set("outbox", "[]")
+    kv_set("outbox", json.dumps(items[30:]))      # the rest goes out on the next runs (was dropped before)
     for it in items[:30]:
         lang = it.get("lang") if it.get("lang") in T else "ru"
-        kb = {"inline_keyboard": [[{"text": T[lang]["again_btn"],
+        kb = {"inline_keyboard": [[{"text": T[lang].get(it.get("btn") or "again_btn", T[lang]["again_btn"]),
                                     "callback_data": f"rt:{link_put(it['url'], lang)}:{it.get('fmt', 'mp4')}"}]]}
         r = tg("sendMessage", chat_id=it["chat_id"], text=T[lang].get(it.get("text") or "fixed_retry", T[lang]["fixed_retry"]), reply_markup=kb,
                reply_to_message_id=it.get("reply_to"), allow_sending_without_reply=True)
-        log("retry_offer", it["chat_id"], lang=lang, detail="sent" if r.get("ok") else str(r)[:200])
+        log(it.get("log") or "retry_offer", it["chat_id"], lang=lang, detail="sent" if r.get("ok") else str(r)[:200])
     return len(items)
 
 
