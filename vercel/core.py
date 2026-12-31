@@ -1845,7 +1845,7 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
             done(cap)
             ok_log(None, detail=f"ig by url: {len(items)} item(s)")
             if source == "bot" and vids:
-                offer_song(chat_id, lang, res.get("music"), "ig tag")
+                offer_song_video(res.get("music"), vids, None)
             return True
         if sent == "partial":   # some albums went out; do not resend them
             raise JobError("fail", detail="ig by url: only part of the album was accepted")
@@ -1881,8 +1881,26 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         r = send_media(chat_id, files, cap, left)
         finish(r, total, f"ig direct: {len(files)} item(s)", cap, head)
         if source == "bot":
-            offer_song(chat_id, lang, res.get("music"), "ig tag")
+            offer_song_video(res.get("music"), [f for f, t in files if t in ("video", "bigvideo")], True)
         return True
+
+    def offer_song_video(tag, vids, local):
+        """After a VIDEO went out: offer the full song too. Instagram's own tag first; otherwise listen to the
+        clip — the local file if we have it, else fetch it back from Telegram (free, no proxy traffic)."""
+        try:
+            if not vids:
+                return
+            mu = tag if (tag or {}).get("title") else None
+            how = "ig tag" if mu else "ig sound"
+            if mu is None:
+                if local and isinstance(vids[0], Path):
+                    mu = recognize_song(vids[0], chat_id)
+                else:
+                    mu = song_from_telegram({"items": [x for x in ({"t": i["t"], "id": i["id"]} for i in SENT if i.get("id")) if x["t"] == "video"][:1]}, "mp4", chat_id)
+            remember_music(url, fmt, mu)
+            offer_song(chat_id, lang, mu, how)
+        except Exception as e:
+            trace(f"[song] video offer: {repr(e)[:150]}")
 
     def gallery_direct(why=None):
         """Posts from X, Threads, TikTok photos, Pinterest, VK, Reddit, Tumblr, Bluesky, Imgur: photos, albums, videos."""
