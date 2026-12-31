@@ -21,7 +21,7 @@ class handler(BaseHTTPRequestHandler):
                 # keep the admin endpoints warm so the panel opens without a cold start
                 host = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL") or os.environ.get("VERCEL_URL")
                 for ep in ("stats", "history"):
-                    try: requests.get(f"https://{host}/api/{ep}?warm=1", timeout=4)
+                    try: requests.get(f"https://{host}/api/{ep}?warm=1", timeout=2)
                     except Exception: pass
             except Exception as e:
                 out, code = {"error": repr(e)[:200]}, 500   # a failing run fails the GitHub job -> GitHub emails the owner

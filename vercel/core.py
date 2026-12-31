@@ -2717,7 +2717,7 @@ def run_watchdog():
     if int(st.get("lost1h") or 0) >= 3:
         alert_admin("lost_spike", f"🚨 За час потеряно задач: {st.get('lost1h')} — воркер падает или упирается в лимит времени.",
                     every=2 * 3600)
-    for check in (problems_digest, webhook_check, health_due, rate_ask_queue, feature_push_queue, profile_sync, outbox_queue, admin_lookup_queue):
+    for check in (admin_lookup_queue, problems_digest, webhook_check, health_due, rate_ask_queue, feature_push_queue, profile_sync, outbox_queue):
         try:
             out[check.__name__] = check()
         except Exception as e:

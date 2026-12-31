@@ -34,7 +34,7 @@
       "includeFiles": "{guard.py,ids.py}"
     },
     "api/keepalive.py": {
-      "maxDuration": 20,
+      "maxDuration": 60,
       "includeFiles": "{core.py,texts.py,ids.py}",
       "excludeFiles": "{**/imageio_ffmpeg/**,**/yt_dlp/**}"
     },
