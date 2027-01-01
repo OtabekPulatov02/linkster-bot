@@ -2709,17 +2709,16 @@ def lookup_users(ids):
 
 
 def uid_by_code(code):
-    """U-XXXXXX -> Telegram id, by recomputing the codes of everyone the bot has seen (owner command /who)."""
-    code = code.strip().upper()
-    if not code.startswith("U-"):
-        code = "U-" + code
+    import ids
+    return ids.uid_of(code)
+
+
+def new_ids(day_offset=0):
+    """Telegram ids of people whose first /start was today (0) or yesterday (-1), Tashkent time."""
     try:
-        for uid in _rpc("linkster_all_uids") or []:
-            if ucode(int(uid)).upper() == code:
-                return int(uid)
-    except Exception as e:
-        trace(f"[who] {repr(e)[:150]}")
-    return None
+        return [int(x) for x in (_rpc("linkster_day_new", p_offset=int(day_offset)) or [])]
+    except Exception:
+        return []
 
 
 def today_new_ids():

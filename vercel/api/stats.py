@@ -1,7 +1,7 @@
 """Admin metrics proxy: header X-Admin-Key, ?days=14 -> JSON from Supabase RPCs.
 
 People are never shown by name, @username or Telegram ID: every user field is replaced by a pseudonymous
-code (ids.code, e.g. U-7K2M9Q) before the JSON leaves the server.
+code (ids.code, e.g. U-17) before the JSON leaves the server.
 """
 import json, os, sys
 from http.server import BaseHTTPRequestHandler

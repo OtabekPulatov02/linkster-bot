@@ -430,13 +430,15 @@ def handle(u):
         arg = text[4:].strip()
         uid = core.uid_by_code(arg) if arg else None
         if not uid:
-            return tg("sendMessage", chat_id=chat, text="Формат: /who U-XXXXXX" if not arg else f"{arg}: не нашёл такого пользователя.")
+            return tg("sendMessage", chat_id=chat, text="Формат: /who U-17" if not arg else f"{arg}: не нашёл такого пользователя.")
         r = core.lookup_users([uid])[0]
         return tg("sendMessage", chat_id=chat, text=f"{core.ucode(uid)}: {'@' + r['username'] if r['username'] else '(без юзернейма)'} — {r['name']}")
-    if text.startswith("/today") and m["from"]["id"] == core.admin_id():
-        rows = core.lookup_users(core.today_new_ids())
-        lines = [f"{'@' + r['username'] if r['username'] else '(без юзернейма)'} — {r['name']}" for r in rows]
-        return tg("sendMessage", chat_id=chat, text=("👥 Новые сегодня: " + str(len(rows)) + "\n" + "\n".join(lines)) if rows else "Сегодня новых нет.")
+    if text.split()[0].split("@")[0] in ("/today", "/yesterday", "/tomorrow") and m["from"]["id"] == core.admin_id():
+        # /tomorrow kept as an alias of /yesterday: that is what the owner asked for
+        off, label = (0, "сегодня") if text.startswith("/today") else (-1, "вчера")
+        rows = core.lookup_users(core.new_ids(off))
+        lines = [f"{core.ucode(r['id'])} · {'@' + r['username'] if r['username'] else '(без юзернейма)'} — {r['name']}" for r in rows]
+        return tg("sendMessage", chat_id=chat, text=(f"👥 Новые {label}: {len(rows)}\n" + "\n".join(lines)) if rows else f"Новых {label} нет.")
     if text.startswith("/sites"):
         return tg("sendMessage", chat_id=chat, text=T[lang]["sites"], parse_mode="HTML", disable_web_page_preview=True)
     if text.startswith("/group"):

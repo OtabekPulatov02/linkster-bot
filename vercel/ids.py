@@ -1,25 +1,65 @@
-"""Pseudonymous user codes. The admin side shows people as U-XXXXXX instead of their name, @username or
-Telegram ID. The code is a keyed hash of the Telegram ID: stable, but it can't be turned back into the ID
-without the server's key (ID_SALT env, else derived from the bot token)."""
-import hashlib, hmac, os
+"""Pseudonymous user codes. The admin side shows people as U-<number> (U-1, U-2 … in the order they first
+came to the bot) instead of their name, @username or Telegram ID. The numbers live in Supabase (linkster_unum);
+a new person gets the next number the first time a code is needed."""
+import os
+import requests
 
-_ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O/1/I
+_MAP = None      # str(uid) -> n, loaded once per instance
 
 
-def _salt():
-    s = os.environ.get("ID_SALT") or ("lk-id:" + os.environ.get("BOT_TOKEN", ""))
-    return s.encode()
+def _rpc(fn, **params):
+    url, key, lk = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_KEY"), os.environ.get("LOG_KEY")
+    if not (url and key and lk):
+        return None
+    r = requests.post(f"{url}/rest/v1/rpc/{fn}", timeout=8, json={"p_key": lk, **params},
+                      headers={"apikey": key, "Content-Type": "application/json"})
+    r.raise_for_status()
+    return r.json()
+
+
+def _load():
+    global _MAP
+    if _MAP is None:
+        try:
+            _MAP = {str(k): int(v) for k, v in (_rpc("linkster_unum_all") or {}).items()}
+        except Exception:
+            _MAP = {}
+    return _MAP
+
+
+def number(uid):
+    m = _load(); k = str(int(uid))
+    if k not in m:
+        try:
+            n = _rpc("linkster_unum_get", p_uid=int(uid))
+            if n:
+                m[k] = int(n)
+        except Exception:
+            return None
+    return m.get(k)
 
 
 def code(uid) -> str:
     if uid in (None, ""):
         return "—"
-    d = hmac.new(_salt(), str(int(uid)).encode(), hashlib.sha256).digest()
-    n = int.from_bytes(d[:5], "big")
-    out = ""
-    for _ in range(6):
-        out += _ALPH[n % 32]; n //= 32
-    return "U-" + out
+    n = number(uid)
+    return f"U-{n}" if n else "U-?"
+
+
+def uid_of(code_: str):
+    """U-17 -> Telegram id (owner commands)."""
+    c = (code_ or "").strip().upper().removeprefix("U-")
+    if not c.isdigit():
+        return None
+    for k, v in _load().items():
+        if v == int(c):
+            return int(k)
+    global _MAP
+    _MAP = None                      # maybe a newcomer: reload once
+    for k, v in _load().items():
+        if v == int(c):
+            return int(k)
+    return None
 
 
 NAME_KEYS = ("first_name", "last_name", "username")
