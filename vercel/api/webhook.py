@@ -426,6 +426,13 @@ def handle(u):
     if text.startswith(("/menu", "/help")):
         t_, kb_ = core.menu_page("home", lang)
         return tg("sendMessage", chat_id=chat, text=t_, parse_mode="HTML", reply_markup=kb_)
+    if text.startswith("/who") and m["from"]["id"] == core.admin_id():
+        arg = text[4:].strip()
+        uid = core.uid_by_code(arg) if arg else None
+        if not uid:
+            return tg("sendMessage", chat_id=chat, text="Формат: /who U-XXXXXX" if not arg else f"{arg}: не нашёл такого пользователя.")
+        r = core.lookup_users([uid])[0]
+        return tg("sendMessage", chat_id=chat, text=f"{core.ucode(uid)}: {'@' + r['username'] if r['username'] else '(без юзернейма)'} — {r['name']}")
     if text.startswith("/today") and m["from"]["id"] == core.admin_id():
         rows = core.lookup_users(core.today_new_ids())
         lines = [f"{'@' + r['username'] if r['username'] else '(без юзернейма)'} — {r['name']}" for r in rows]
