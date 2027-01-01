@@ -535,6 +535,25 @@ def who(user):
     return {}
 
 
+ADULT_DOMAINS = {"pornhub", "xvideos", "xnxx", "xhamster", "redtube", "youporn", "tube8", "spankbang", "eporner", "youjizz",
+                 "beeg", "tnaflix", "drtuber", "hclips", "txxx", "hqporner", "porntrex", "motherless", "thumbzilla",
+                 "chaturbate", "stripchat", "bongacams", "livejasmin", "camsoda", "onlyfans", "fansly", "brazzers",
+                 "rule34", "e-hentai", "nhentai", "hentaihaven", "hanime", "xxxbunker", "porn", "sex.com", "fapello",
+                 "erome", "xbideos", "sxyprn", "porno", "sexvid", "sunporno", "anysex", "ashemaletube", "iporntv"}
+_ADULT_WORD = re.compile(r"(porn|xxx|hentai|xvideo|xnxx|xhamster|sexcam|nude|nsfw|camgirl|escort)", re.I)
+
+
+def adult_host(text):
+    """Domain of an 18+ site found in the text, or None. Only the domain is ever kept, never the full link."""
+    for h in re.findall(r"(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/:?#]|\b)", (text or "").lower()):
+        parts = h.split(".")
+        base = ".".join(parts[-2:])
+        names = {p for p in parts} | {base}
+        if names & ADULT_DOMAINS or any(d in h for d in ("sex.com",)) or _ADULT_WORD.search(h):
+            return base
+    return None
+
+
 def ucode(uid):
     import ids
     return ids.code(uid)

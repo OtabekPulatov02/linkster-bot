@@ -483,6 +483,10 @@ def relay_to_admin(m, text, lang, kind):
     """Anything a user writes that is not a link (questions, complaints, ideas, stickers, voice):
     the user only gets the usual "send a link" reply; the admin gets a copy to spot real cases."""
     u, admin = m.get("from") or {}, core.admin_id()
+    adult = core.adult_host(text)
+    if adult:   # 18+ site: counted by domain only, never forwarded to the owner, the full link is not stored
+        core.log("adult", u.get("id"), lang=lang, source="bot", detail=adult)
+        return
     core.log("message", u.get("id"), lang=lang, source="bot", detail=(text or f"[{msg_type(m)}]")[:500], **core.who(u))
     if not admin or u.get("id") == admin:
         return
