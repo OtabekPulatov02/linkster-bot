@@ -1,7 +1,7 @@
 """Linkster serverless core: Telegram helpers + yt-dlp download with fallbacks. No state is kept."""
 import math
 import sys
-import base64, hashlib, http.client, json, os, re, shutil, stat, subprocess, tempfile, time
+import base64, hashlib, html, http.client, json, os, re, shutil, stat, subprocess, tempfile, time
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -1702,6 +1702,33 @@ def run_song(chat_id, msg_id, song, lang, reply_to=None):
     run_job(chat_id, msg_id, f"https://www.youtube.com/watch?v={hit['id']}", "mp3", lang, "bot", reply_to)
 
 
+FB_VIDEO = re.compile(r"facebook\.com/(?:[^/?#]+/videos/|watch/?\?v=|reel/|video\.php\?v=|share/(?:v|r)/[A-Za-z0-9]{5,})|fb\.watch/[A-Za-z0-9_-]{4,}", re.I)
+
+
+def fb_resolve(url):
+    """Facebook share links (facebook.com/share/v/..., /share/r/..., fb.watch/...) are redirects. From a server
+    Facebook often bounces them to '?_fb_noscript=1' with the id gone, so yt-dlp sees an empty link.
+    Resolve them ourselves: the crawler user agent gets the real address (and og:url) without a login wall."""
+    if not re.search(r"facebook\.com/share/|fb\.watch/", url, re.I):
+        return url
+    tries = [("facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)", None),
+             ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1", proxy())]
+    for ua, px in tries:
+        try:
+            r = requests.get(url, headers={"User-Agent": ua, "Accept-Language": "en-US,en;q=0.8"}, timeout=12, allow_redirects=True,
+                             proxies={"http": px, "https": px} if px else None)
+            for cand in [r.url] + [h.headers.get("location", "") for h in r.history] + \
+                        re.findall(r'<meta[^>]+property="og:url"[^>]+content="([^"]+)"', r.text or "") + \
+                        re.findall(r'"(https:\\?/\\?/www\.facebook\.com\\?/(?:reel|watch)[^"]+)"', r.text or ""):
+                cand = html.unescape(cand.replace("\\/", "/"))
+                if FB_VIDEO.search(cand) and "/share/" not in cand and "_fb_noscript" not in cand:
+                    trace(f"[fb] share resolved -> {cand[:120]}")
+                    return cand.split("&__")[0]
+        except Exception as e:
+            trace(f"[fb] resolve {repr(e)[:120]}")
+    return url
+
+
 def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
     t0 = time.time()
     REPLY.clear()
@@ -2000,6 +2027,8 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         import gallery
         if kind in gallery.FIRST and gallery_direct():
             return
+        if kind == "fb":
+            url = fb_resolve(url)
         if kind == "th":
             raise JobError("no_video", detail="threads: " + " | ".join(ig_errs))
         try:
