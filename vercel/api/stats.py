@@ -83,11 +83,12 @@ class handler(BaseHTTPRequestHandler):
         S = requests.Session()
         def rpc(fn, body, t=15):
             return S.post(f"{SB()}/rest/v1/rpc/{fn}", timeout=t, headers=HDR(), json={"p_key": key, **body})
-        with ThreadPoolExecutor(4) as ex:
+        with ThreadPoolExecutor(5) as ex:
             f_st = ex.submit(rpc, "linkster_stats", {"p_days": days})
             f_rf = ex.submit(rpc, "linkster_refs", {}, 10)
             f_rt = ex.submit(rpc, "linkster_ratings_list", {"p_limit": 500}, 10)
             f_us = ex.submit(rpc, "linkster_users_list", {})
+            f_ft = ex.submit(rpc, "linkster_features", {}, 10)
             try:
                 r = f_st.result()
             except Exception:
@@ -106,6 +107,10 @@ class handler(BaseHTTPRequestHandler):
             except Exception:
                 data["ratings_sum"] = {"n": 0, "avg": None}
             data["ratings"] = []
+            try:
+                rf = f_ft.result(); data["features"] = rf.json() if rf.status_code == 200 else []
+            except Exception:
+                data["features"] = []
             try:
                 ru = f_us.result(); data["users"] = ru.json() if ru.status_code == 200 else []
             except Exception:

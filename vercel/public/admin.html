@@ -176,6 +176,7 @@ svg text{font-size:10.5px;fill:#74748c;font-weight:600}
       <div class="p"><h3>Язык</h3><div id="b-lang"></div></div>
       <div class="p"><h3>Частые ошибки <span id="err-since" style="color:var(--muted);font-weight:600;font-size:12px"></span> <span class="link tap" id="go-fails">все →</span></h3><div id="b-err"></div></div>
       <div class="p"><h3>Самые активные</h3><div id="b-top"></div></div>
+      <div class="p" style="grid-column:1/-1"><h3>Фичи бота <span>сколько раз · людей</span></h3><div class="tw" style="border:0"><table class="tbl"><thead><tr><th>Фича</th><th class="n">Раз</th><th class="n">Людей</th></tr></thead><tbody id="b-feat"></tbody></table></div></div>
     </div>
     <h2>Последние загрузки <small class="link tap" id="go-dl">все →</small></h2>
     <div class="list" id="recent"></div>
@@ -311,6 +312,7 @@ function renderHome(s){
   stacked('ch1',s.daily); line('ch2',s.daily);
   bars('b-plat',s.by_platform,PL); bars('b-fmt',s.by_fmt,{mp4:'Видео (MP4)',mp3:'Звук (MP3)'}); bars('b-src',s.by_source,SRC); bars('b-lang',s.by_lang,LG);
   $('b-err').innerHTML=(s.errors||[]).length?s.errors.slice(0,6).map(e=>`<div class="row"><span>${esc(ERR[e.err]||e.err)}</span><span>${N(e.n)}</span></div>`).join(''):'<div class="empty">Ошибок нет</div>';
+  $('b-feat').innerHTML=(s.features||[]).map(f=>`<tr><td>${esc(f.label)}</td><td class="n"${f.n?'':' style="color:var(--muted)"'}>${N(f.n)}</td><td class="n m">${f.users==null?'—':N(f.users)}</td></tr>`).join('')||'<tr><td colspan="3" class="m">Нет данных</td></tr>';
   $('b-top').innerHTML=(s.top_users||[]).length?s.top_users.slice(0,6).map((u,i)=>`<div class="row"><span class="who" style="font-family:ui-monospace,Menlo,monospace">${i+1}. ${code(u)}</span><span>${N(u.n)}</span></div>`).join(''):'<div class="empty">Нет данных</div>';
   $('recent').innerHTML=(s.recent||[]).slice(0,8).map(r=>dlItem(r,false)).join('')||'<div class="empty">Пока нет загрузок</div>';
   // auto-refresh must not collapse a card someone is reading
