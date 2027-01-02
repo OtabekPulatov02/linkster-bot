@@ -2690,15 +2690,20 @@ def rate_ask_queue():
 
 
 def growth_nudge(uid, lang):
-    """After the 3rd successful download in private chat, suggest adding the bot to a group (once per user)."""
+    """Private chat, per user, once each: after the 3rd successful download ask for a rating,
+    after the 6th suggest adding the bot to a group. (People already past 3 under the old order,
+    where the rating came at 6, still get the rating at 6.)"""
     try:
         k = f"okc:{uid}"
         n = int((kv_get(k) or {}).get("v") or 0) + 1
         kv_set(k, str(n))
-        if n == 6:
-            tx = T.get(lang, T["ru"])
+        if n not in (3, 6):
+            return
+        asked = (kv_get(f"rasked:{uid}") or {}).get("v")
+        if not asked:
+            kv_set(f"rasked:{uid}", "1")
             rate_ask(uid, lang)
-        if n == 3:
+        elif n == 6:
             tx = T.get(lang, T["ru"])
             tg("sendMessage", chat_id=uid, text=tx["nudge_group"], parse_mode="HTML",
                reply_markup={"inline_keyboard": [[{"text": tx["nudge_group_btn"],
