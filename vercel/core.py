@@ -2051,7 +2051,17 @@ def run_job(chat_id, msg_id, url, fmt, lang, source="bot", reply_to=None):
         if kind == "th":
             raise JobError("no_video", detail="threads: " + " | ".join(ig_errs))
         try:
-            info = ladder(lambda c: probe(url, work, c))
+            try:
+                info = ladder(lambda c: probe(url, work, c))
+            except JobError as e0:
+                # TikTok's bot wall ("Unexpected response from webpage request") is intermittent: the same link
+                # usually works a few seconds later (users who pressed "retry" got it). One quiet second try.
+                if kind == "tt" and e0.key in ("login", "blocked", "fail") and time.time() - t0 < DEADLINE - 120:
+                    trace(f"[tt] first try failed ({e0.key}), retrying once")
+                    time.sleep(2.5)
+                    info = ladder(lambda c: probe(url, work, c))
+                else:
+                    raise
         except JobError as e:
             if kind in gallery.KINDS and kind not in gallery.FIRST and e.key not in ("too_long", "live") and gallery_direct(e.key):
                 return
