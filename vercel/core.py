@@ -2690,25 +2690,22 @@ def rate_ask_queue():
 
 
 def growth_nudge(uid, lang):
-    """Private chat, per user, once each: after the 3rd successful download ask for a rating,
-    after the 6th suggest adding the bot to a group. (People already past 3 under the old order,
-    where the rating came at 6, still get the rating at 6.)"""
+    """Private chat, per user: suggest adding the bot to a group after the 1st and the 4th successful download,
+    ask for a rating after the 3rd. (People already past 3 under the old order, where the rating came at 6,
+    still get the rating at 6.)"""
     try:
         k = f"okc:{uid}"
         n = int((kv_get(k) or {}).get("v") or 0) + 1
         kv_set(k, str(n))
-        if n not in (3, 6):
-            return
-        asked = (kv_get(f"rasked:{uid}") or {}).get("v")
-        if not asked:
-            kv_set(f"rasked:{uid}", "1")
-            rate_ask(uid, lang)
-        elif n == 6:
+        if n in (1, 4):
             tx = T.get(lang, T["ru"])
             tg("sendMessage", chat_id=uid, text=tx["nudge_group"], parse_mode="HTML",
                reply_markup={"inline_keyboard": [[{"text": tx["nudge_group_btn"],
                                                    "url": f"https://t.me/{BOT_USERNAME}?startgroup=1"}]]})
             log("nudge", uid, detail="group")
+        elif n in (3, 6) and not (kv_get(f"rasked:{uid}") or {}).get("v"):
+            kv_set(f"rasked:{uid}", "1")
+            rate_ask(uid, lang)
     except Exception as e:
         trace(f"[nudge] {repr(e)[:150]}")
 
